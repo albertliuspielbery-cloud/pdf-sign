@@ -344,7 +344,16 @@ body.signonly #fileName{pointer-events:none}
 body.sl-on #fileName,body.sl-on #docMeta{visibility:hidden}
 .sl-card .sl-hint b{color:var(--ink);font-weight:600}
 #signBar .sb-sub b{color:var(--ink);font-weight:600}
+#btnLang{width:auto;min-width:36px;padding:0 8px;font-size:12.5px;font-weight:600;letter-spacing:.02em}
 .sg-steps{margin:0 0 10px;padding-left:20px;color:var(--ink);line-height:1.7;font-size:13.5px}
+/* 英文介面：字比較長，以下只影響英文版的版面 */
+html[lang="en"] #docMeta{white-space:nowrap;min-width:0;overflow:hidden}
+html[lang="en"] #docMeta .tag{min-width:0;overflow:hidden;text-overflow:ellipsis}
+html[lang="en"] .field input[type=password]{min-width:0;flex:0 1 190px;width:190px}
+html[lang="en"] .mact{flex-wrap:wrap}
+@media (min-width:761px) and (max-width:880px){html[lang="en"] .ib .t{display:none}}
+@media (max-width:760px){html[lang="en"] .hint{min-width:min(230px,60vw)}html[lang="en"] .mact .ib{min-width:max-content}}
+@media (max-width:359px){html[lang="en"] #btnSave .ic{display:none}}
 @media (prefers-reduced-motion:reduce){.page.flash{animation:none}.toolbar::before,.toolbar::after,.propbar::before,.propbar::after{transition:none}}
 </style>
 </head>
@@ -366,6 +375,7 @@ body.sl-on #fileName,body.sl-on #docMeta{visibility:hidden}
       <button class="ib" id="btnRedo" title="重做 (Ctrl+Y)" aria-label="重做" disabled><svg class="ic" data-i="redo"></svg></button>
       <button class="ib outline" id="btnOpen" title="開啟檔案 (Ctrl+O)" aria-label="開啟檔案"><svg class="ic" data-i="open"></svg><span class="t">開啟</span></button>
       <button class="ib outline" id="btnPrint" title="列印 (Ctrl+P)" aria-label="列印" hidden><svg class="ic" data-i="print"></svg><span class="t">列印</span></button>
+      <button class="ib" id="btnLang"><span class="lang-t">EN</span></button>
       <button class="ib" id="btnSettings" title="設定" aria-label="設定" hidden><svg class="ic" data-i="gear"></svg></button>
       <button class="ib primary" id="btnSave" title="下載 PDF (Ctrl+S)" aria-label="下載 PDF"><svg class="ic" data-i="download"></svg><span>下載</span></button>
       <button class="ib outline" id="btnSaveOpt" title="下載選項：壓縮、加上密碼" aria-label="下載選項：壓縮、加上密碼"><svg class="ic" data-i="down"></svg></button>
@@ -526,6 +536,219 @@ const FONTS = { sans: '"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-se
 const SWATCHES = ['#111827', '#e03131', '#f08c00', '#ffd43b', '#2f9e44', '#1971c2', '#7048e8', '#ffffff'];
 const SEL = '#0b8f83';
 
+/* ---------- 語言（中文／English） ---------- */
+// 介面語言：使用者選過就用選的，否則依瀏覽器／系統語言（中文系統用中文，其他用英文）
+const LANG = (() => { try { const q = new URLSearchParams(location.search).get('lang'); if (q === 'zh' || q === 'en') return q; } catch (e) {} try { const v = localStorage.getItem('pdfdesk.lang'); if (v === 'zh' || v === 'en') return v; } catch (e) {} return /^zh/i.test(navigator.language || '') ? 'zh' : 'en'; })();
+const EN = LANG === 'en';
+const T = (zh, en) => EN ? en : zh;                                   // 程式裡的文字：T('中文', 'English')
+const plural = (n, one, many) => `${n} ${n === 1 ? one : (many || one + 's')}`;   // 英文單複數：plural(3, 'page') → "3 pages"
+const APP = T('PDF 工作檯', 'PDF Desk');
+// HTML 裡固定的文字（按鈕、標籤、提示）：英文介面時，啟動時依這張表把中文換成英文
+const I18N = {
+  // 頁首、頁面標題
+  'PDF 工作檯': 'PDF Desk',
+  '顯示或收起縮圖與搜尋': 'Show or hide thumbnails and search',
+  '縮圖與搜尋側欄': 'Thumbnails and search sidebar',
+  '檔案名稱': 'File name',
+  '工作模式': 'Mode',
+  '閱讀、翻頁、縮放、搜尋': 'Read, turn pages, zoom, and search',
+  '加文字、標示、圖形、圖片': 'Add text, highlights, shapes, and images',
+  '排序、旋轉、刪除、合併頁面': 'Reorder, rotate, delete, and merge pages',
+  '瀏覽': 'View',
+  '編輯': 'Edit',
+  '頁面': 'Pages',
+  '復原 (Ctrl+Z)': 'Undo (Ctrl+Z)',
+  '復原': 'Undo',
+  '重做 (Ctrl+Y)': 'Redo (Ctrl+Y)',
+  '重做': 'Redo',
+  '開啟檔案 (Ctrl+O)': 'Open File (Ctrl+O)',
+  '開啟檔案': 'Open File',
+  '開啟': 'Open',
+  '列印 (Ctrl+P)': 'Print (Ctrl+P)',
+  '列印': 'Print',
+  '設定': 'Settings',
+  '下載 PDF (Ctrl+S)': 'Download PDF (Ctrl+S)',
+  '下載 PDF': 'Download PDF',
+  '下載': 'Download',
+  '下載選項：壓縮、加上密碼': 'Download Options (compress or add a password)',
+  // 瀏覽工具列
+  '瀏覽工具': 'View tools',
+  '上一頁': 'Previous',
+  '下一頁': 'Next',
+  '頁碼': 'Page Numbers',
+  '縮小': 'Zoom Out',
+  '放大': 'Zoom In',
+  '顯示比例': 'Zoom',
+  '適合寬度': 'Fit Width',
+  '整頁顯示': 'Fit Page',
+  '整頁': 'Fit Page',
+  '搜尋文字 (Ctrl+F)': 'Search Text (Ctrl+F)',
+  '搜尋': 'Search',
+  '辨識掃描頁或圖片上的文字': 'Recognize text in scanned pages or images',
+  '辨識文字': 'Recognize Text',
+  // 編輯工具列
+  '編輯工具': 'Edit tools',
+  '選取': 'Select',
+  '點頁面上原有的文字直接修改': 'Click existing text on the page to edit it',
+  '改文字': 'Edit Text',
+  '在空白處新增文字': 'Add new text in an empty area',
+  '加文字': 'Add Text',
+  '螢光標示': 'Highlight',
+  '畫筆': 'Pen',
+  '矩形': 'Rectangle',
+  '橢圓': 'Ellipse',
+  '線條': 'Line',
+  '箭頭': 'Arrow',
+  '放置要請對方填寫的簽名、姓名、日期位置': 'Place signature, name, and date fields for others to fill in',
+  '簽署欄位': 'Signing Fields',
+  '用白色蓋住不想顯示的內容': 'Cover content with white to hide it',
+  '塗白遮蓋': 'Whiteout',
+  '插入圖片': 'Image',
+  '手寫簽名後放到頁面上': 'Draw your signature and place it on the page',
+  '簽名': 'Signature',
+  '填寫 PDF 內建的表單欄位': 'Fill in the form fields built into the PDF',
+  '填表單': 'Fill Form',
+  '縮小畫面': 'Zoom Out',
+  '放大畫面': 'Zoom In',
+  // 樣式列
+  '樣式與物件操作': 'Style and object actions',
+  '顏色': 'Color',
+  '自訂顏色': 'Custom Color',
+  '粗細': 'Thickness',
+  '線條粗細': 'Line thickness',
+  '細 1': 'Thin 1',
+  '一般 2': 'Regular 2',
+  '粗 4': 'Thick 4',
+  '特粗 6': 'Heavy 6',
+  '最粗 10': 'Extra Heavy 10',
+  '圖形內部填滿顏色': 'Fill the shape with color',
+  '填滿底色': 'Fill',
+  '字級': 'Size',
+  '字型': 'Font',
+  '黑體': 'Sans',
+  '明體': 'Serif',
+  'B 粗體': 'Bold',
+  '欄位': 'Field',
+  '欄位類型': 'Field type',
+  '姓名': 'Name',
+  '日期': 'Date',
+  '匯出給對方簽署的檔案': 'Export a file for others to sign',
+  '匯出待簽署檔': 'Export for Signing',
+  '換成另一張圖片，位置不變': 'Replace with another image in the same position',
+  '替換圖片': 'Replace Image',
+  '複製這個物件': 'Duplicate this object',
+  '複製': 'Duplicate',
+  '移到最上層': 'Bring to front',
+  '最上層': 'Bring to Front',
+  '移到最下層': 'Send to back',
+  '最下層': 'Send to Back',
+  '刪除這個物件 (Delete)': 'Delete this object (Delete)',
+  '刪除': 'Delete',
+  // 頁面工具列
+  '頁面組織工具': 'Page tools',
+  '全選': 'Select All',
+  '往前移一頁': 'Move one page earlier',
+  '前移': 'Earlier',
+  '往後移一頁': 'Move one page later',
+  '後移': 'Later',
+  '向左轉 90 度': 'Rotate 90° left',
+  '左轉': 'Rotate Left',
+  '向右轉 90 度': 'Rotate 90° right',
+  '右轉': 'Rotate Right',
+  '複製選取的頁面': 'Duplicate the selected pages',
+  '刪除選取的頁面 (Delete)': 'Delete the selected pages (Delete)',
+  '在選取頁面之後插入空白頁': 'Insert a blank page after the selected pages',
+  '插入空白頁': 'Blank Page',
+  '加入其他 PDF 或圖片': 'Add other PDFs or images',
+  '加入檔案': 'Add Files',
+  '把選取的頁面另存成新的 PDF': 'Save the selected pages as a new PDF',
+  '擷取成新檔': 'Extract',
+  '把選取的頁面存成 JPG 圖片；沒選就是全部頁面': 'Save the selected pages as JPG images (all pages if none are selected)',
+  '存成圖片': 'Save as Images',
+  '浮水印': 'Watermark',
+  // 側欄、主區
+  '側欄': 'Sidebar',
+  '側欄內容': 'Sidebar content',
+  '縮圖': 'Thumbnails',
+  '輸入要找的文字': 'Text to find',
+  '搜尋文字': 'Search text',
+  '輸入關鍵字後按搜尋，點結果可跳到該頁。': 'Enter a word and press Search. Click a result to jump to its page.',
+  '文件頁面': 'Document pages',
+  '頁面組織': 'Page organizer',
+  '所有頁面': 'All pages',
+  '放開即可開啟檔案': 'Drop to open the file',
+  '處理中…': 'Working…',
+  // 簽署登陸頁（#signLanding；<b> 前後各為獨立文字節點）
+  '簽署 PDF 文件': 'Sign a PDF',
+  '請選擇對方傳給你、需要簽署的 PDF 檔。檔案只在你的裝置上處理，不會上傳到任何地方。': 'Choose the PDF you were sent to sign. The file is processed only on your device and is never uploaded.',
+  '選擇 PDF 檔': 'Choose PDF',
+  '用手機的話：先在 LINE 或 Email 把檔案': 'On a phone: in LINE or email, first ',
+  '儲存到手機': 'save the file to your phone',
+  '（iPhone 選「儲存到檔案」），再按上面的按鈕選取。': ' (on iPhone, choose "Save to Files"), then tap the button above to select it.',
+  '如果在 LINE 裡打開這個網頁，按了沒反應或無法下載，請點右上角選單，改用': 'If you opened this page in LINE and the button does nothing or downloads fail, tap the menu at the top right and use',
+  '或': 'or',
+  '開啟。': 'to open it.',
+  // 列印預覽（#pp）
+  '印表機': 'Printer',
+  '讀取中…': 'Loading…',
+  '份數': 'Copies',
+  '逐份列印': 'Collate',
+  '全部': 'All',
+  '目前這一頁': 'Current Page',
+  '在「頁面」選取的頁': 'Selected Pages',
+  '指定頁碼': 'Custom Range',
+  '例如 1-3, 5, 8': 'e.g., 1-3, 5, 8',
+  '紙張': 'Paper',
+  'A4（210 × 297 mm）': 'A4 (210 × 297 mm)',
+  'A3（297 × 420 mm）': 'A3 (297 × 420 mm)',
+  'B4（257 × 364 mm）': 'B4 (257 × 364 mm)',
+  'B5（182 × 257 mm）': 'B5 (182 × 257 mm)',
+  'A5（148 × 210 mm）': 'A5 (148 × 210 mm)',
+  'Letter（8.5 × 11 in）': 'Letter (8.5 × 11 in)',
+  'Legal（8.5 × 14 in）': 'Legal (8.5 × 14 in)',
+  '方向': 'Orientation',
+  '依文件內容自動選直向或橫向': 'Choose portrait or landscape automatically based on the document',
+  '自動': 'Auto',
+  '直向': 'Portrait',
+  '橫向': 'Landscape',
+  '大小': 'Scale',
+  '符合紙張': 'Fit to Paper',
+  '實際大小': 'Actual Size',
+  '自訂比例': 'Custom Scale',
+  '自訂比例（百分比）': 'Custom scale (percent)',
+  '每張印 2 頁以上時，會自動縮小到放得下。': 'With 2 or more pages per sheet, pages are scaled down to fit.',
+  '每張紙印': 'Pages per Sheet',
+  '1 頁': '1',
+  '2 頁': '2',
+  '4 頁': '4',
+  '雙面': 'Two-Sided',
+  '單面': 'One-Sided',
+  '雙面（長邊翻頁）': 'Two-Sided (Flip on Long Edge)',
+  '雙面（短邊翻頁）': 'Two-Sided (Flip on Short Edge)',
+  '色彩': 'Color Mode',
+  '彩色': 'Color',
+  '黑白': 'Black & White',
+  '品質': 'Quality',
+  '標準': 'Standard',
+  '高畫質（較慢）': 'High (Slower)',
+  '雙面與黑白要印表機支援才有效；更多選項可用「系統列印對話框」。': 'Two-sided and black & white printing only work if your printer supports them. For more options, use the system print dialog.',
+  '改用系統列印對話框…': 'Use System Print Dialog…',
+  '取消': 'Cancel',
+  '預覽': 'Preview',
+};
+function translateStatic(root) {
+  if (!EN) return;
+  const tr = v => { const k = v.trim(); return k && Object.prototype.hasOwnProperty.call(I18N, k) ? v.replace(k, I18N[k]) : v; };
+  const w = document.createTreeWalker(root || document.body, NodeFilter.SHOW_TEXT); let n;
+  while ((n = w.nextNode())) { if (n.parentElement && n.parentElement.closest('script,style')) continue; const v = tr(n.nodeValue); if (v !== n.nodeValue) n.nodeValue = v; }
+  $$('[title],[aria-label],[placeholder]', root || document).forEach(el => ['title', 'aria-label', 'placeholder'].forEach(a => { const v = el.getAttribute(a); if (v) { const t = tr(v); if (t !== v) el.setAttribute(a, t); } }));
+}
+document.documentElement.lang = EN ? 'en' : 'zh-Hant';
+if (EN) document.title = (window.PDFDESK_SIGNSITE || location.hash === '#sign') ? 'Sign a PDF' : 'PDF Desk';
+translateStatic();
+// 同一個中文在不同位置意思不同（例如「頁碼」是按鈕也是輸入框）：英文介面另外指定
+if (EN) { $('#pageInput').setAttribute('aria-label', 'Page number'); $('#btnPrev').title = 'Previous Page'; $('#btnNext').title = 'Next Page'; $('#sizeSel').setAttribute('aria-label', 'Font size'); $('#ppCustom').setAttribute('aria-label', 'Custom page range'); }
+
 /* ---------- 圖示 ---------- */
 const ICONS = {
   sidebar: 'M4 5h16v14H4zM9 5v14', undo: 'M8 5 4 9l4 4M4 9h10a5 5 0 0 1 0 10h-4', redo: 'M16 5l4 4-4 4M20 9H10a5 5 0 0 0 0 10h4',
@@ -555,7 +778,7 @@ const S = {
   style: { draw: { color: '#e03131', stroke: 2 }, text: { color: '#111827', size: 14, bold: false, font: 'sans' }, hl: { color: '#ffd43b' }, fill: false },
   hits: new Map(), undo: [], redo: [], fileName: '', filePath: null, sample: false, orgSel: new Set(), cur: 0
 };
-const DK = window.pdfdesk || null, DESKTOP = !!(window.PDFDESK_DESKTOP && DK), SAVEW = DESKTOP ? '儲存' : '下載';
+const DK = window.pdfdesk || null, DESKTOP = !!(window.PDFDESK_DESKTOP && DK), SAVEW = DESKTOP ? T('儲存', 'Save') : T('下載', 'Download');
 const viewer = $('#viewer'), pagesEl = $('#pages'), grid = $('#grid'), thumbsEl = $('#thumbs');
 const pageById = id => S.pages.find(p => p.id === id);
 const info = p => S.sources.get(p.src).infos[p.idx];
@@ -565,7 +788,7 @@ const pageEls = new Map(), pageEl = id => pageEls.get(id);
 /* ---------- 提示、對話框 ---------- */
 let toastT;
 function toast(msg, ms = 2800) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, ms); }
-function busy(on, text) { $('#busyText').textContent = text || '處理中…'; $('#busy').hidden = !on; }
+function busy(on, text) { $('#busyText').textContent = text || T('處理中…', 'Working…'); $('#busy').hidden = !on; }
 function modal({ title, html, actions }) {
   return new Promise(res => {
     const bg = document.createElement('div'); bg.id = 'modalBg';
@@ -611,8 +834,8 @@ function setupWorker() {
 }
 let resP = null; const loadRes = () => resP || (resP = fetch('pdfres.json').then(r => { if (!r.ok) throw new Error('pdfres'); return r.json(); }).catch(e => { resP = null; throw e; }));
 const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
-class CMapF { async fetch({ name }) { const d = (await loadRes()).cmaps[name]; if (!d) throw new Error('缺少字碼對照表 ' + name); return { cMapData: b64(d), compressionType: pdfjsLib.CMapCompressionType.BINARY }; } }
-class FontF { async fetch({ filename }) { const d = (await loadRes()).fonts[filename]; if (!d) throw new Error('缺少字型 ' + filename); return b64(d); } }
+class CMapF { async fetch({ name }) { const d = (await loadRes()).cmaps[name]; if (!d) throw new Error(T('缺少字碼對照表 ', 'Missing character map ') + name); return { cMapData: b64(d), compressionType: pdfjsLib.CMapCompressionType.BINARY }; } }
+class FontF { async fetch({ filename }) { const d = (await loadRes()).fonts[filename]; if (!d) throw new Error(T('缺少字型 ', 'Missing font ') + filename); return b64(d); } }
 let xlibP = null;
 function loadX() {
   return xlibP || (xlibP = new Promise((ok, no) => { const keep = window.PDFLib, sc = document.createElement('script'); sc.src = 'lib/pdf-lib-x.min.js';
@@ -620,31 +843,31 @@ function loadX() {
 }
 const pdfOpts = (data, password) => ({ data, password, isEvalSupported: false, cMapPacked: true, CMapReaderFactory: CMapF, StandardFontDataFactory: FontF });
 async function askPassword(name, wrong) {
-  busy(false); const r = await modal({ title: '輸入開啟密碼', html: `<p>「${esc(name)}」有密碼保護。${wrong ? '<b>密碼不正確，請再試一次。</b>' : '輸入密碼後會解除保護再開啟，密碼只在這台裝置上使用。'}</p><div class="field"><label for="pwIn">密碼</label><input type="password" id="pwIn" autocomplete="off"></div>`, actions: [{ label: '取消', value: 0 }, { label: '開啟', value: 1, primary: true }] });
-  if (!r || !r.value) return null; busy(true, '開啟檔案中…'); return r.root.querySelector('#pwIn').value;
+  busy(false); const r = await modal({ title: T('輸入開啟密碼', 'Enter Password'), html: T(`<p>「${esc(name)}」有密碼保護。${wrong ? '<b>密碼不正確，請再試一次。</b>' : '輸入密碼後會解除保護再開啟，密碼只在這台裝置上使用。'}</p><div class="field"><label for="pwIn">密碼</label><input type="password" id="pwIn" autocomplete="off"></div>`, `<p>"${esc(name)}" is password protected. ${wrong ? '<b>Incorrect password. Please try again.</b>' : 'Enter the password to unlock and open it. The password is only used on this device.'}</p><div class="field"><label for="pwIn">Password</label><input type="password" id="pwIn" autocomplete="off"></div>`), actions: [{ label: T('取消', 'Cancel'), value: 0 }, { label: T('開啟', 'Open'), value: 1, primary: true }] });
+  if (!r || !r.value) return null; busy(true, T('開啟檔案中…', 'Opening file…')); return r.root.querySelector('#pwIn').value;
 }
 async function loadSource(bytes, name) {
   await setupWorker(); let doc, pw, wrong = false;
   for (;;) {
     try { doc = await pdfjsLib.getDocument(pdfOpts(bytes.slice(), pw)).promise; break; }
-    catch (e) { if (e && e.name === 'PasswordException') { pw = await askPassword(name, wrong); if (pw == null) throw new Error(`已取消開啟「${name}」。`); wrong = true; continue; } throw new Error(`無法讀取「${name}」，請確認它是有效的 PDF。`); }
+    catch (e) { if (e && e.name === 'PasswordException') { pw = await askPassword(name, wrong); if (pw == null) throw new Error(T(`已取消開啟「${name}」。`, `Canceled opening "${name}".`)); wrong = true; continue; } throw new Error(T(`無法讀取「${name}」，請確認它是有效的 PDF。`, `Couldn't read "${name}". Make sure it's a valid PDF.`)); }
   }
   let signMeta = null, signed = null; try { const c = ((await doc.getMetadata()) || {}).info || {}; const cu = c.Custom || {}; signMeta = typeof cu.PDFDeskSign === 'string' ? cu.PDFDeskSign : null; signed = typeof cu.PDFDeskSigned === 'string' ? cu.PDFDeskSigned : null; } catch (e) {}
   const orig = bytes;
   let enc = false, lib = null; try { lib = await PDFLib.PDFDocument.load(bytes, { ignoreEncryption: true, updateMetadata: false }); enc = lib.isEncrypted; } catch (e) { enc = true; }
   if (enc) {
-    if (pw == null && !signed) { busy(false); const r = await modal({ title: '這份文件設有修改限制', html: `<p>「${esc(name)}」被設定為不可修改。如果你有權修改這份文件，可以解除限制後開啟。</p>`, actions: [{ label: '取消', value: 0 }, { label: '解除限制並開啟', value: 1, primary: true }] }); if (!r || !r.value) { try { doc.destroy(); } catch (e) {} throw new Error(`已取消開啟「${name}」。`); } busy(true, '開啟檔案中…'); }
+    if (pw == null && !signed) { busy(false); const r = await modal({ title: T('這份文件設有修改限制', 'Restricted Document'), html: T(`<p>「${esc(name)}」被設定為不可修改。如果你有權修改這份文件，可以解除限制後開啟。</p>`, `<p>"${esc(name)}" is set to prevent changes. If you have permission to edit it, you can remove the restrictions and open it.</p>`), actions: [{ label: T('取消', 'Cancel'), value: 0 }, { label: T('解除限制並開啟', 'Remove Restrictions & Open'), value: 1, primary: true }] }); if (!r || !r.value) { try { doc.destroy(); } catch (e) {} throw new Error(T(`已取消開啟「${name}」。`, `Canceled opening "${name}".`)); } busy(true, T('開啟檔案中…', 'Opening file…')); }
     try { doc.destroy(); } catch (e) {}
     try { const X = await loadX(), e = await X.PDFDocument.load(bytes, { password: pw || '', updateMetadata: false }), o = await X.PDFDocument.create(); (await o.copyPages(e, e.getPageIndices())).forEach(pg => o.addPage(pg)); bytes = await o.save();
       doc = await pdfjsLib.getDocument(pdfOpts(bytes.slice())).promise; lib = await PDFLib.PDFDocument.load(bytes, { updateMetadata: false }); }
-    catch (e) { console.error(e); throw new Error(`無法解除「${name}」的保護。請確認網路連線，或先用原軟體移除保護。`); }
+    catch (e) { console.error(e); throw new Error(T(`無法解除「${name}」的保護。請確認網路連線，或先用原軟體移除保護。`, `Couldn't remove the protection from "${name}". Check your internet connection, or remove the protection in the original app first.`)); }
   }
   const infos = [];
   for (let i = 1; i <= doc.numPages; i++) { const pg = await doc.getPage(i); const vp = pg.getViewport({ scale: 1 }); infos.push({ W: vp.width, H: vp.height, rot0: pg.rotate, T: vp.transform.slice() }); }
   const id = uid(); S.sources.set(id, { id, name, bytes, doc, infos, texts: [], lib, orig, signMeta, signed }); return id;
 }
 const pagesOf = src => S.sources.get(src).infos.map((_, idx) => ({ id: uid(), src, idx, rot: 0, annots: [] }));
-function loadImage(file) { return new Promise((res, rej) => { const u = URL.createObjectURL(file), im = new Image(); im.onload = () => res(im); im.onerror = () => rej(new Error(`無法讀取圖片「${file.name}」。`)); im.src = u; }); }
+function loadImage(file) { return new Promise((res, rej) => { const u = URL.createObjectURL(file), im = new Image(); im.onload = () => res(im); im.onerror = () => rej(new Error(T(`無法讀取圖片「${file.name}」。`, `Couldn't read the image "${file.name}".`))); im.src = u; }); }
 async function imageToJpegOrPng(file, max = 2600) {
   const im = await loadImage(file); const k = Math.min(1, max / Math.max(im.naturalWidth, im.naturalHeight));
   const c = document.createElement('canvas'); c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k);
@@ -662,7 +885,7 @@ async function fileToSource(file) {
   }
   return loadSource(new Uint8Array(await file.arrayBuffer()), file.name);
 }
-async function blankSource(w, h) { const d = await PDFLib.PDFDocument.create(); d.addPage([w, h]); return loadSource(await d.save(), '空白頁'); }
+async function blankSource(w, h) { const d = await PDFLib.PDFDocument.create(); d.addPage([w, h]); return loadSource(await d.save(), T('空白頁', 'Blank Page')); }
 
 /* ---------- 歷程 ---------- */
 const snapshot = () => JSON.stringify({ pages: S.pages, doc: S.doc });
@@ -679,7 +902,7 @@ function undo() { flushNudge(); commitText(); if (S.undo.length < 2) return; S.r
 function redo() { flushNudge(); commitText(); if (!S.redo.length) return; const s = S.redo.pop(); S.undo.push(s); restore(s); }
 
 /* ---------- 文件層：頁碼、浮水印（顯示座標） ---------- */
-function numText(n, total) { const v = n + S.doc.num.start; return S.doc.num.fmt === 'nN' ? `${v} / ${total + S.doc.num.start - 1}` : S.doc.num.fmt === 'zh' ? `第 ${v} 頁` : String(v); }
+function numText(n, total) { const v = n + S.doc.num.start; return S.doc.num.fmt === 'nN' ? `${v} / ${total + S.doc.num.start - 1}` : S.doc.num.fmt === 'zh' ? T(`第 ${v} 頁`, `Page ${v}`) : String(v); }
 function numBox(p, n, total) { const d = dispSize(p), c = S.doc.num, a = { text: numText(n, total), size: c.size, font: 'sans', bold: false, color: '#333333' }; const m = measure(a), mg = 26;
   const x = c.pos[1] === 'l' ? mg : c.pos[1] === 'r' ? d.w - mg - m.w : (d.w - m.w) / 2, y = c.pos[0] === 't' ? mg : d.h - mg - m.h; return { a, x, y, w: m.w, h: m.h }; }
 function wmBox(p) { const d = dispSize(p), c = S.doc.wm, a = { text: c.text, size: c.size, font: 'sans', bold: true, color: c.color }; const m = measure(a); return { a, cx: d.w / 2, cy: d.h / 2, w: m.w, h: m.h }; }
@@ -731,10 +954,10 @@ function arrowGeo(a) {
   const p = t => [a.x2 - hs * Math.cos(ang + t), a.y2 - hs * Math.sin(ang + t)];
   return { ex: a.x2 - back * Math.cos(ang), ey: a.y2 - back * Math.sin(ang), head: [[a.x2, a.y2], p(0.42), p(-0.42)] };
 }
-const FIELD_LABEL = { sig: '簽名', name: '姓名', date: '日期' };
+const FIELD_LABEL = { sig: T('簽名', 'Signature'), name: T('姓名', 'Name'), date: T('日期', 'Date') };
 function fieldSvg(a) {
   const req = S.signReq && !S.signReq.done && S.signReq.ids.has(a.id), cx = a.x + a.w / 2, cy = a.y + a.h / 2, r = a.rot || 0, vert = r % 180 !== 0;
-  const fs = Math.max(5, Math.min((vert ? a.w : a.h) * 0.42, 12)), label = req ? (a.kind === 'sig' ? '點這裡簽名' : `${FIELD_LABEL[a.kind]}（自動填入）`) : `${FIELD_LABEL[a.kind]}欄位`;
+  const fs = Math.max(5, Math.min((vert ? a.w : a.h) * 0.42, 12)), label = req ? (a.kind === 'sig' ? T('點這裡簽名', 'Sign Here') : T(`${FIELD_LABEL[a.kind]}（自動填入）`, `${FIELD_LABEL[a.kind]} (auto-filled)`)) : T(`${FIELD_LABEL[a.kind]}欄位`, `${FIELD_LABEL[a.kind]} field`);
   return `<g class="annot${req ? ' fld-sign' : ''}" data-aid="${a.id}" data-kind="${a.kind}"><rect x="${a.x}" y="${a.y}" width="${a.w}" height="${a.h}" rx="3" fill="${req ? '#fff1b8' : 'rgba(11,143,131,.10)'}" stroke="${req ? '#c99400' : SEL}" stroke-width="1" stroke-dasharray="4 3" pointer-events="all"/><text x="${cx}" y="${cy}" text-anchor="middle" dominant-baseline="central" font-size="${fs}" font-family='${FONTS.sans}' font-weight="700" fill="${req ? '#7a5600' : SEL}"${r ? ` transform="rotate(${r} ${cx} ${cy})"` : ''} pointer-events="none">${label}</text></g>`;
 }
 function annotSvg(a, scale = 1) {
@@ -874,7 +1097,7 @@ function thumbNode(p, n, maxW, maxH) {
 }
 function buildSide() {
   thumbsEl.innerHTML = '';
-  S.pages.forEach((p, n) => { const b = document.createElement('button'); b.className = 'thumb'; b.setAttribute('aria-label', `第 ${n + 1} 頁`); b.append(thumbNode(p, n, 132, 190)); const s = document.createElement('span'); s.textContent = n + 1; b.append(s);
+  S.pages.forEach((p, n) => { const b = document.createElement('button'); b.className = 'thumb'; b.setAttribute('aria-label', T(`第 ${n + 1} 頁`, `Page ${n + 1}`)); b.append(thumbNode(p, n, 132, 190)); const s = document.createElement('span'); s.textContent = n + 1; b.append(s);
     b.onclick = () => { goPage(n); if (window.innerWidth <= 760) document.body.classList.add('side-closed'); }; thumbsEl.append(b); });
   $('#pageInput').dataset.n = ''; trackPage();
 }
@@ -884,15 +1107,15 @@ function refreshThumbSvgs() {
     const s = Math.min(1, parseFloat(tw.style.width) / dispSize(p).w); tw.querySelector('svg.ann').innerHTML = p.annots.map(a => annotSvg(a, s)).join(''); tw.querySelector('.docov').innerHTML = docOvSvg(p, n, S.pages.length); });
 }
 function syncMeta() {
-  $('#docMeta').innerHTML = `<span>${S.pages.length} 頁</span>` + (S.sample ? '<span class="tag">範例文件</span>' : '');
+  $('#docMeta').innerHTML = T(`<span>${S.pages.length} 頁</span>`, `<span>${plural(S.pages.length, 'page')}</span>`) + (S.sample ? T('<span class="tag">範例文件</span>', '<span class="tag">Sample</span>') : '');
   $('#pageTotal').textContent = '/ ' + S.pages.length;
 }
 function refreshStructure() { S.sel = null; if (S.mode === 'org') { S.stale = true; buildOrg(); } else { S.stale = false; buildViewer(); buildSide(); } syncMeta(); syncProps(); }
 
 /* ---------- 開檔 ---------- */
 async function openMain(file, fpath) {
-  if (S.undo.length && S.undo[S.undo.length - 1] !== S.saved) { const r = await modal({ title: '開啟新檔案？', html: `<p>目前文件的修改尚未${SAVEW}，開啟新檔會捨棄這些修改。</p>`, actions: [{ label: '取消', value: 0 }, { label: '捨棄並開啟', value: 1, primary: true }] }); if (!r || !r.value) return false; }
-  busy(true, '開啟檔案中…');
+  if (S.undo.length && S.undo[S.undo.length - 1] !== S.saved) { const r = await modal({ title: T('開啟新檔案？', 'Open a New File?'), html: T(`<p>目前文件的修改尚未${SAVEW}，開啟新檔會捨棄這些修改。</p>`, `<p>You have changes that haven't been ${DESKTOP ? 'saved' : 'downloaded'}. Opening a new file will discard them.</p>`), actions: [{ label: T('取消', 'Cancel'), value: 0 }, { label: T('捨棄並開啟', 'Discard & Open'), value: 1, primary: true }] }); if (!r || !r.value) return false; }
+  busy(true, T('開啟檔案中…', 'Opening file…'));
   try {
     const src = await fileToSource(file); commitText();
     for (const [id, s] of S.sources) if (id !== src) { try { s.doc.destroy(); } catch (e) {} S.sources.delete(id); }
@@ -900,43 +1123,51 @@ async function openMain(file, fpath) {
     S.fileName = file.name.replace(/\.(pdf|png|jpe?g|webp)$/i, ''); $('#fileName').value = S.fileName;
     S.filePath = DESKTOP && /\.pdf$/i.test(file.name) ? (fpath || DK.pathOf(file) || null) : null; if (DESKTOP) DK.setTitle(S.fileName);
     S.undo = [snapshot()]; S.saved = S.undo[0]; S.redo = []; syncHistory(); S.cur = 0; S.scale = initialScale(); S.fit = 'w'; refreshStructure(); viewer.scrollTop = 0; syncZoom(); setupSign(); return true;
-  } catch (e) { toast(e.message || '開啟失敗'); return false; } finally { busy(false); }
+  } catch (e) { toast(e.message || T('開啟失敗', "Couldn't open the file.")); return false; } finally { busy(false); }
 }
 function initialScale() { const w = fitScale('w'); return window.innerWidth <= 760 ? w : Math.min(w, 1.4); }
 async function addFiles(files) {
-  if (!files.length) return; busy(true, '加入檔案中…'); let added = 0; const bad = [];
+  if (!files.length) return; busy(true, T('加入檔案中…', 'Adding files…')); let added = 0; const bad = [];
   try {
     let at = insertIndex();
     for (const f of files) { try { const src = await fileToSource(f), ps = pagesOf(src); S.pages.splice(at, 0, ...ps); at += ps.length; added += ps.length; } catch (e) { bad.push(e.message); } }
     if (added) { record(); refreshStructure(); }
-    toast(bad.length ? (added ? `已加入 ${added} 頁；` : '') + bad[0] + (bad.length > 1 ? `（另有 ${bad.length - 1} 個檔案未加入）` : '') : `已加入 ${added} 頁`);
+    toast(bad.length ? (added ? T(`已加入 ${added} 頁；`, `Added ${plural(added, 'page')}. `) : '') + bad[0] + (bad.length > 1 ? T(`（另有 ${bad.length - 1} 個檔案未加入）`, ` ${plural(bad.length - 1, 'more file')} couldn't be added.`) : '') : T(`已加入 ${added} 頁`, `Added ${plural(added, 'page')}.`));
   } finally { busy(false); }
 }
 function insertIndex() { let at = -1; S.pages.forEach((p, i) => { if (S.orgSel.has(p.id)) at = i; }); return at < 0 ? S.pages.length : at + 1; }
 
 /* ---------- 範例文件 ---------- */
 async function makeSample() {
-  const pagesTxt = [
-    { t: '歡迎使用 PDF 工作檯', k: '範例文件．第 1 頁', l: ['這份文件是示範用的範例，可以直接拿來試各項功能。', '按右上角「開啟」載入你自己的 PDF 或圖片。', '檔案只在這台裝置的瀏覽器內處理，不會上傳。', '', '瀏覽模式', '．上一頁、下一頁，或直接輸入頁碼跳頁', '．放大、縮小、適合寬度、整頁顯示', '．左側縮圖快速跳頁，搜尋可找出文字所在頁', '．手機可用兩指開合縮放'] },
+  const H = s => ({ head: s }), txt = l => typeof l === 'string' ? l : l.head;   // H()：小標題（不靠字數判斷）
+  const pagesTxt = EN ? [
+    { t: 'Welcome to PDF Desk', k: 'Sample Document · Page 1', l: ['This is a sample file. Use it to try out every feature.', 'Click "Open" at the top right to load your own PDF or image.', 'Files are processed only in this browser and are never uploaded.', '', H('View Mode'), '• Go to the previous or next page, or type a page number', '• Zoom in or out, or use Fit Width and Fit Page', '• Click a thumbnail on the left to jump; Search finds text', '• On a phone, pinch with two fingers to zoom'] },
+    { t: 'Editing and Layout', k: 'Sample Document · Page 2', l: ['Switch to "Edit", pick a tool, then click or drag on the page.', '', '• Edit Text: click existing text to change it (try below)', '• Add Text: click an empty spot and start typing', '• Highlight, Pen, Rectangle, Ellipse, Line, and Arrow', '• Whiteout: cover anything you don\'t want to show', '• Insert Image and Signature: add stamps, photos, or signatures', '• Existing images can be moved or replaced, too', '', 'With "Select", click an object to move it, drag a corner to', 'resize it, change its color or thickness, change its layer order,', 'or delete it. Every step can be undone and redone.'] },
+    { t: 'Organizing Pages', k: 'Sample Document · Page 3', l: ['Switch to "Pages" to see thumbnails of every page.', '', '• Select pages to move, rotate, duplicate, or delete them', '• Drag thumbnails to change the order', '• Insert blank pages, or add other PDFs and images to merge', '• Extract selected pages to a new file, or save them as JPGs', '• Add page numbers or a watermark to the whole document', '', 'When you\'re done, click "Download" to get a new PDF.'] }
+  ] : [
+    { t: '歡迎使用 PDF 工作檯', k: '範例文件．第 1 頁', l: ['這份文件是示範用的範例，可以直接拿來試各項功能。', '按右上角「開啟」載入你自己的 PDF 或圖片。', '檔案只在這台裝置的瀏覽器內處理，不會上傳。', '', H('瀏覽模式'), '．上一頁、下一頁，或直接輸入頁碼跳頁', '．放大、縮小、適合寬度、整頁顯示', '．左側縮圖快速跳頁，搜尋可找出文字所在頁', '．手機可用兩指開合縮放'] },
     { t: '編輯與排版', k: '範例文件．第 2 頁', l: ['切到「編輯」後，從工具列選一個工具，在頁面上點或拖曳。', '', '．改文字：點原有的文字直接修改（本頁下方有一行可以試）', '．加文字：點一下空白處即可輸入，支援中文', '．螢光標示、畫筆、矩形、橢圓、線條、箭頭', '．塗白遮蓋：蓋掉不想顯示的內容', '．圖片與簽名：可插入印章、照片或手寫簽名；原有的圖也能搬移、替換', '', '用「選取」點物件，可以移動、拉角落縮放、', '改顏色與粗細、調整上下層或刪除。', '每一步都能復原與重做。'] },
     { t: '頁面組織', k: '範例文件．第 3 頁', l: ['切到「頁面」可以看到所有頁面的縮圖。', '', '．點選頁面後可前移、後移、旋轉、複製、刪除', '．拖曳縮圖直接調整順序', '．插入空白頁，或加入其他 PDF、圖片合併成一份', '．把選取的頁面擷取成新檔，或存成 JPG 圖片', '．整份文件加上頁碼或浮水印', '', '完成後按「下載」，就會輸出一份新的 PDF。'] }
   ];
-  const all = pagesTxt.map(p => p.t + p.k + p.l.join('')).join('');
+  const all = pagesTxt.map(p => p.t + p.k + p.l.map(txt).join('')).join('');
   try { await Promise.race([Promise.all([document.fonts.load(`700 40px ${FONTS.sans}`, all), document.fonts.load(`400 40px ${FONTS.sans}`, all), document.fonts.load(`700 40px ${FONTS.serif}`, all)]), sleep(3000)]); } catch (e) {}
-  const d = await PDFLib.PDFDocument.create();
+  const d = await PDFLib.PDFDocument.create(); let hlW = 0;
   for (const pg of pagesTxt) {
     const c = document.createElement('canvas'); c.width = 1240; c.height = 1754; const x = c.getContext('2d');
     x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.fillStyle = '#0b6b62'; x.fillRect(120, 150, 8, 150);
     x.font = `500 26px ${FONTS.sans}`; x.fillText(pg.k, 156, 182); x.fillStyle = '#16201e'; x.font = `700 72px ${FONTS.serif}`; x.fillText(pg.t, 152, 282);
-    let y = 420; for (const l of pg.l) { const head = l && !l.startsWith('．') && l.length <= 6; x.font = `${head ? 700 : 400} ${head ? 38 : 32}px ${FONTS.sans}`; x.fillStyle = head ? '#0b6b62' : '#2b3634'; x.fillText(l, 152, y); y += l ? 64 : 36; }
-    x.fillStyle = '#8a9794'; x.font = `400 24px ${FONTS.sans}`; x.fillText('PDF 工作檯 範例內容', 152, 1650);
-    if (pg === pagesTxt[1]) { x.fillStyle = '#0b6b62'; x.font = `700 30px ${FONTS.sans}`; x.fillText('試試「改文字」：點下面這一行', 152, 1290); }
+    let y = 420; for (const l of pg.l) { const head = typeof l !== 'string', s = txt(l); x.font = `${head ? 700 : 400} ${head ? 38 : 32}px ${FONTS.sans}`; x.fillStyle = head ? '#0b6b62' : '#2b3634';
+      // 英文較長：萬一超出頁面右側就水平壓縮（保險用）
+      const maxW = c.width - 152 - 100, w = x.measureText(s).width; if (EN && w > maxW) { x.save(); x.translate(152, y); x.scale(maxW / w, 1); x.fillText(s, 0, 0); x.restore(); } else x.fillText(s, 152, y);
+      if (pg === pagesTxt[0] && !hlW && s && !head) hlW = Math.min(w, maxW); y += s ? 64 : 36; }
+    x.fillStyle = '#8a9794'; x.font = `400 24px ${FONTS.sans}`; x.fillText(T('PDF 工作檯 範例內容', 'PDF Desk sample content'), 152, 1650);
+    if (pg === pagesTxt[1]) { x.fillStyle = '#0b6b62'; x.font = `700 30px ${FONTS.sans}`; x.fillText(T('試試「改文字」：點下面這一行', 'Try "Edit Text": click the line below'), 152, 1290); }
     const img = await d.embedJpg(await canvasBytes(c, 'image/jpeg', 0.9)), page = d.addPage([A4.w, A4.h]); page.drawImage(img, { x: 0, y: 0, width: A4.w, height: A4.h });
     if (pg === pagesTxt[1]) page.drawText('Meeting: 2026-11-20 14:00, Room 301', { x: 73, y: A4.h - 1350 * A4.h / 1754, size: 16, font: await d.embedFont(PDFLib.StandardFonts.Helvetica), color: PDFLib.rgb(0.1, 0.13, 0.12) });
   }
-  const src = await loadSource(await d.save(), '範例文件'); S.pages = pagesOf(src);
-  S.pages[0].annots.push({ id: uid(), type: 'highlight', x: 72, y: 196, w: 420, h: 20, color: '#ffd43b' });
-  S.fileName = '範例文件'; S.sample = true; $('#fileName').value = S.fileName;
+  const src = await loadSource(await d.save(), T('範例文件', 'Sample Document')); S.pages = pagesOf(src);
+  S.pages[0].annots.push({ id: uid(), type: 'highlight', x: 72, y: 196, w: EN ? Math.round((hlW + 10) * A4.w / 1240) : 420, h: 20, color: '#ffd43b' });
+  S.fileName = T('範例文件', 'Sample Document'); S.sample = true; $('#fileName').value = S.fileName;
 }
 
 /* ---------- 模式 ---------- */
@@ -960,7 +1191,7 @@ function syncProps() {
   const hasColor = !['select', 'image', 'whiteout', 'retext', 'form', 'field'].includes(t), hasStroke = ['pen', 'rect', 'ellipse', 'line', 'arrow'].includes(t);
   show('#grpColor', hasColor); show('#grpStroke', hasStroke); show('#grpFill', t === 'rect' || t === 'ellipse'); show('#grpText', t === 'text'); show('#grpSel', !!s); show('#grpField', t === 'field'); $$('#fieldKind button').forEach(b => b.setAttribute('aria-checked', b.dataset.v === (s && s.a.type === 'field' ? s.a.kind : S.fieldKind || 'sig'))); $('#btnRepl').style.display = s && s.a.type === 'image' ? '' : 'none';
   const hint = $('#propHint'); hint.style.display = (!s && (t === 'select' || t === 'whiteout' || t === 'retext' || t === 'form' || t === 'field')) ? '' : 'none';
-  hint.textContent = t === 'field' ? '在頁面上點一下或拖曳，放置要對方填寫的位置；要移動或調整大小請切到「選取」。' : t === 'form' ? '點一下標示出來的欄位就能填寫；勾選框點一下打勾，再點一下取消。' : t === 'retext' ? '點一下頁面上原有的文字就能直接修改。掃描檔或圖片裡的字無法辨識。' : t === 'whiteout' ? '拖曳框出要蓋掉的範圍。只是蓋住畫面，底下的原文字仍留在檔案裡。' : '點一下物件或頁面上原有的圖片，可移動、縮放或刪除；要新增內容，先選一個工具。';
+  hint.textContent = t === 'field' ? T('在頁面上點一下或拖曳，放置要對方填寫的位置；要移動或調整大小請切到「選取」。', 'Click or drag on the page to place a field for the signer. To move or resize it, switch to "Select".') : t === 'form' ? T('點一下標示出來的欄位就能填寫；勾選框點一下打勾，再點一下取消。', 'Click a highlighted field to fill it in. Click a checkbox once to check it, and again to uncheck it.') : t === 'retext' ? T('點一下頁面上原有的文字就能直接修改。掃描檔或圖片裡的字無法辨識。', "Click existing text on the page to edit it. Text in scans or images can't be recognized.") : t === 'whiteout' ? T('拖曳框出要蓋掉的範圍。只是蓋住畫面，底下的原文字仍留在檔案裡。', 'Drag to cover an area. This only hides it on the page; the original text stays in the file.') : T('點一下物件或頁面上原有的圖片，可移動、縮放或刪除；要新增內容，先選一個工具。', 'Click an object or an existing image on the page to move, resize, or delete it. To add content, pick a tool first.');
   const g = S.style[groupOf(t)], color = s ? s.a.color : S.editing ? S.editing.a.color : g.color;
   $$('.sw').forEach(b => b.setAttribute('aria-pressed', b.dataset.c === color)); if (color && /^#[0-9a-f]{6}$/i.test(color)) $('#colorCustom').value = color;
   $('#colorChip').style.setProperty('--c', color || 'transparent'); if (!hasColor) closePalette(); syncEdgesSoon();
@@ -976,8 +1207,8 @@ function applyProp(key, val) {
   else if (s) { s.a[key] = val; renderAnnots(s.p); record(); }
   syncProps();
 }
-const SWATCH_NAMES = ['黑', '紅', '橘', '黃', '綠', '藍', '紫', '白'];
-$('#swatches').innerHTML = SWATCHES.map((c, i) => `<button class="sw" data-c="${c}" style="--c:${c}" title="${SWATCH_NAMES[i]}" aria-label="${SWATCH_NAMES[i]}色" aria-pressed="false"></button>`).join('');
+const SWATCH_NAMES = T(['黑', '紅', '橘', '黃', '綠', '藍', '紫', '白'], ['Black', 'Red', 'Orange', 'Yellow', 'Green', 'Blue', 'Purple', 'White']);
+$('#swatches').innerHTML = SWATCHES.map((c, i) => `<button class="sw" data-c="${c}" style="--c:${c}" title="${SWATCH_NAMES[i]}" aria-label="${T(`${SWATCH_NAMES[i]}色`, SWATCH_NAMES[i])}" aria-pressed="false"></button>`).join('');
 /* 手機：顏色收成一顆按鈕，點開色票浮層 */
 function closePalette() { document.body.classList.remove('pal-open'); $('#btnColor').setAttribute('aria-expanded', 'false'); }
 $('#btnColor').addEventListener('click', () => { const open = !document.body.classList.contains('pal-open'); if (!open) return closePalette();
@@ -1012,7 +1243,7 @@ function styleEditor() {
 }
 function editText(p, a, isNew) {
   commitText(); const el = pageEl(p.id); if (!el) return; S.sel = null;
-  const ta = document.createElement('textarea'); ta.className = 'txed'; ta.value = a.text; ta.spellcheck = false; ta.setAttribute('aria-label', '輸入文字'); ta.id = 'txed';
+  const ta = document.createElement('textarea'); ta.className = 'txed'; ta.value = a.text; ta.spellcheck = false; ta.setAttribute('aria-label', T('輸入文字', 'Enter text')); ta.id = 'txed';
   S.editing = { p, a, ta, isNew, before: JSON.stringify(a) }; renderAnnots(p); el.querySelector('.layer').append(ta); styleEditor();
   ta.addEventListener('input', styleEditor); ta.addEventListener('blur', () => setTimeout(() => { if (S.editing && S.editing.ta === ta && document.activeElement !== ta) commitText(); }, 0));
   ta.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); commitText(); } e.stopPropagation(); });
@@ -1021,7 +1252,7 @@ function editText(p, a, isNew) {
 function commitText() {
   const ed = S.editing; if (!ed) return; S.editing = null; const { p, a, ta } = ed; a.text = ta.value.replace(/\s+$/, ''); ta.remove();
   if (a.bg && ed.isNew && JSON.stringify(a) === ed.before) { p.annots.splice(p.annots.indexOf(a), 1); renderAnnots(p); syncProps(); return; }
-  if (!a.text && a.bg) { p.annots.splice(p.annots.indexOf(a), 1, { id: a.id, type: 'whiteout', x: a.bg.x, y: a.bg.y, w: a.bg.w, h: a.bg.h, color: a.bg.color }); renderAnnots(p); record(); syncProps(); toast('已清除這行文字'); return; }
+  if (!a.text && a.bg) { p.annots.splice(p.annots.indexOf(a), 1, { id: a.id, type: 'whiteout', x: a.bg.x, y: a.bg.y, w: a.bg.w, h: a.bg.h, color: a.bg.color }); renderAnnots(p); record(); syncProps(); toast(T('已清除這行文字', 'Line cleared.')); return; }
   if (!a.text) { const i = p.annots.indexOf(a); if (i >= 0) p.annots.splice(i, 1); renderAnnots(p); if (!ed.isNew) record(); syncProps(); return; }
   if (ed.isNew || JSON.stringify(a) !== ed.before) record(); if (S.mode === 'edit' && S.tool !== 'retext' && S.tool !== 'form') { if (S.tool === 'text') setTool('select', true); select(p.id, a.id); } else { renderAnnots(p); syncProps(); }
 }
@@ -1052,10 +1283,10 @@ function sampleColors(p, r) {
   } catch (e) { return fb; }
 }
 async function retextAt(p, pt) {
-  if (p.annots.some(a => a.bg && pt.x >= a.bg.x && pt.x <= a.bg.x + a.bg.w && pt.y >= a.bg.y && pt.y <= a.bg.y + a.bg.h)) return toast('這裡已經改過，請直接點改好的內容繼續修改。');
+  if (p.annots.some(a => a.bg && pt.x >= a.bg.x && pt.x <= a.bg.x + a.bg.w && pt.y >= a.bg.y && pt.y <= a.bg.y + a.bg.h)) return toast(T('這裡已經改過，請直接點改好的內容繼續修改。', 'This text was already edited. Click the edited text to keep changing it.'));
   let items; try { items = await pageItems(p); } catch (e) { items = []; }
   const flat = i => Math.abs(i.ang) < 0.03, hit = items.find(i => flat(i) && pt.x >= i.x - 2 && pt.x <= i.x + i.w + 2 && pt.y >= i.base - i.h && pt.y <= i.base + i.h * 0.3);
-  if (!hit) return toast(items.length ? '這裡沒有可修改的文字，請直接點在字上。' : '這一頁沒有可修改的文字（掃描檔或圖片裡的字無法辨識）。');
+  if (!hit) return toast(items.length ? T('這裡沒有可修改的文字，請直接點在字上。', 'No editable text here. Click directly on the text.') : T('這一頁沒有可修改的文字（掃描檔或圖片裡的字無法辨識）。', "This page has no editable text. (Text in scans or images can't be recognized.)"));
   const row = items.filter(i => flat(i) && Math.abs(i.base - hit.base) < hit.h * 0.35 && Math.abs(i.h - hit.h) < hit.h * 0.3).sort((a, b) => a.x - b.x), at = row.indexOf(hit); let lo = at, hi = at;
   while (lo > 0 && row[lo].x - (row[lo - 1].x + row[lo - 1].w) < hit.h * 1.2) lo--; while (hi < row.length - 1 && row[hi + 1].x - (row[hi].x + row[hi].w) < hit.h * 1.2) hi++;
   const line = row.slice(lo, hi + 1), cjk = c => /[\u2e80-\u9fff\uff00-\uffef\u3000-\u303f]/.test(c || ''); let text = '';
@@ -1076,7 +1307,7 @@ async function showFields() {
       src.fields = fs; }
     total += src.fields.reduce((n, f) => n + f.length, 0);
   }
-  if (S.tool !== 'form') return; if (!total) { toast('這份文件沒有可填寫的表單欄位。請改用「加文字」把字直接打在格子上。'); return setTool('select'); }
+  if (S.tool !== 'form') return; if (!total) { toast(T('這份文件沒有可填寫的表單欄位。請改用「加文字」把字直接打在格子上。', 'This document has no fillable form fields. Use "Add Text" to type directly in the boxes instead.')); return setTool('select'); }
   S.pages.forEach(renderAnnots);
 }
 function fillField(p, k) {
@@ -1115,7 +1346,7 @@ async function liftImageAt(p, pt) {
     await pg.render({ canvasContext: c.getContext('2d', { alpha: false }), viewport: pg.getViewport({ scale: k, offsetX: -x * k, offsetY: -y * k }) }).promise;
     const bytes = await canvasBytes(c), id = uid(); S.assets.set(id, { bytes, png: true, url: URL.createObjectURL(new Blob([bytes], { type: 'image/png' })) });
     const strip = y > 5 ? { x, y: y - 4, w, h: 2.5 } : { x, y: y + h + 1.5, w, h: 2.5 }, bg = { x: x - 1.5, y: y - 1.5, w: w + 3, h: h + 3, color: sampleColors(p, strip).bg };
-    const a = { id: uid(), type: 'image', asset: id, x, y, w, h, rot: 0, bg }; p.annots.push(a); select(p.id, a.id); toast('已選取這張圖片，可拖曳搬移、拉角落縮放、替換或刪除');
+    const a = { id: uid(), type: 'image', asset: id, x, y, w, h, rot: 0, bg }; p.annots.push(a); select(p.id, a.id); toast(T('已選取這張圖片，可拖曳搬移、拉角落縮放、替換或刪除', 'Image selected. Drag to move it, drag a corner to resize it, or replace or delete it.'));
   } catch (e) { console.error(e); } finally { lifting = false; }
 }
 $('#btnRepl').onclick = () => $('#fileRepl').click();
@@ -1125,7 +1356,7 @@ $('#fileRepl').addEventListener('change', async e => {
     const im = await imageToJpegOrPng(f, 2000), id = uid(), a = s.a, r = a.rot || 0; S.assets.set(id, { bytes: im.bytes, png: im.png, url: URL.createObjectURL(new Blob([im.bytes], { type: im.png ? 'image/png' : 'image/jpeg' })) });
     const o0 = rotv(a.w / 2, a.h / 2, r), cx = a.x + o0[0], cy = a.y + o0[1], k = Math.min(a.w / im.w, a.h / im.h), w = im.w * k, h = im.h * k, o1 = rotv(w / 2, h / 2, r);
     Object.assign(a, { asset: id, w, h, x: cx - o1[0], y: cy - o1[1] }); renderAnnots(s.p); record(); syncProps();
-  } catch (err) { toast(err.message || '圖片讀取失敗'); }
+  } catch (err) { toast(err.message || T('圖片讀取失敗', "Couldn't read the image.")); }
 });
 
 /* ---------- 指標操作（編輯） ---------- */
@@ -1216,7 +1447,7 @@ $('#fileImg').addEventListener('change', async e => {
     const im = await imageToJpegOrPng(f, 2000), id = uid(); S.assets.set(id, { bytes: im.bytes, png: im.png, url: URL.createObjectURL(new Blob([im.bytes], { type: im.png ? 'image/png' : 'image/jpeg' })) });
     const p = S.pages[S.cur], i = info(p), d = dispSize(p), r = (360 - p.rot) % 360, w = Math.min(d.w * 0.45, im.w * 0.75), h = w * im.h / im.w, o = rotv(w / 2, h / 2, r), a = { id: uid(), type: 'image', asset: id, x: i.W / 2 - o[0], y: i.H / 2 - o[1], rot: r, w, h };
     p.annots.push(a); record(); setTool('select', true); select(p.id, a.id); const el = pageEl(p.id); if (el) el.scrollIntoView({ block: 'nearest' });
-  } catch (err) { toast(err.message || '圖片讀取失敗'); }
+  } catch (err) { toast(err.message || T('圖片讀取失敗', "Couldn't read the image.")); }
 });
 
 /* ---------- 簽名 ---------- */
@@ -1227,8 +1458,8 @@ function placeImage(bytes, png, pw, ph, maxW) {
 }
 $('#btnSign').onclick = async () => {
   commitText(); let saved = null; try { saved = localStorage.getItem('pdfdesk.sign'); } catch (e) {}
-  const pr = modal({ title: '簽名', html: '<p>用手指或滑鼠在白框內簽名，放到頁面後可再搬移、縮放。</p><canvas id="sigPad" width="720" height="300" aria-label="簽名區" style="display:block;width:100%;aspect-ratio:12/5;background:#fff;border:1px solid var(--line);border-radius:8px;touch-action:none;cursor:crosshair"></canvas><div style="margin-top:8px"><button type="button" class="ib outline" id="sigClear">清除重簽</button></div>',
-    actions: [{ label: '取消', value: 0 }, ...(saved ? [{ label: '用上次的簽名', value: 2 }] : []), { label: '放到頁面', value: 1, primary: true }] });
+  const pr = modal({ title: T('簽名', 'Signature'), html: `<p>${T('用手指或滑鼠在白框內簽名，放到頁面後可再搬移、縮放。', 'Sign inside the white box with your finger or mouse. You can move and resize it after placing it on the page.')}</p><canvas id="sigPad" width="720" height="300" aria-label="${T('簽名區', 'Signature pad')}" style="display:block;width:100%;aspect-ratio:12/5;background:#fff;border:1px solid var(--line);border-radius:8px;touch-action:none;cursor:crosshair"></canvas><div style="margin-top:8px"><button type="button" class="ib outline" id="sigClear">${T('清除重簽', 'Clear')}</button></div>`,
+    actions: [{ label: T('取消', 'Cancel'), value: 0 }, ...(saved ? [{ label: T('用上次的簽名', 'Use Last Signature'), value: 2 }] : []), { label: T('放到頁面', 'Place on Page'), value: 1, primary: true }] });
   const cv = $('#sigPad'), x = cv.getContext('2d'); let down = false, drawn = false, bx0 = 1e9, by0 = 1e9, bx1 = 0, by1 = 0, last = null;
   const pos = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * cv.width / r.width, (e.clientY - r.top) * cv.height / r.height]; };
   x.lineWidth = 5; x.lineCap = x.lineJoin = 'round'; x.strokeStyle = '#111827';
@@ -1238,28 +1469,28 @@ $('#btnSign').onclick = async () => {
   $('#sigClear').onclick = () => { x.clearRect(0, 0, cv.width, cv.height); drawn = false; bx0 = by0 = 1e9; bx1 = by1 = 0; };
   const r = await pr; if (!r || !r.value) return; let url = saved;
   if (r.value === 1) {
-    if (!drawn) return toast('還沒有簽名，請先在白框內簽名。');
+    if (!drawn) return toast(T('還沒有簽名，請先在白框內簽名。', "You haven't signed yet. Sign inside the white box first."));
     const pad = 8, sx = Math.max(0, bx0 - pad), sy = Math.max(0, by0 - pad), sw = Math.min(cv.width, bx1 + pad) - sx, sh = Math.min(cv.height, by1 + pad) - sy, c2 = document.createElement('canvas'); c2.width = Math.max(2, Math.round(sw)); c2.height = Math.max(2, Math.round(sh)); c2.getContext('2d').drawImage(cv, -sx, -sy);
     url = c2.toDataURL('image/png'); try { localStorage.setItem('pdfdesk.sign', url); } catch (e) {}
   }
-  try { const im = await new Promise((ok, no) => { const g = new Image(); g.onload = () => ok(g); g.onerror = no; g.src = url; }); placeImage(b64(url.split(',')[1]), true, im.naturalWidth, im.naturalHeight, Math.min(170, im.naturalWidth * 0.45)); } catch (e) { toast('簽名讀取失敗，請重簽一次。'); }
+  try { const im = await new Promise((ok, no) => { const g = new Image(); g.onload = () => ok(g); g.onerror = no; g.src = url; }); placeImage(b64(url.split(',')[1]), true, im.naturalWidth, im.naturalHeight, Math.min(170, im.naturalWidth * 0.45)); } catch (e) { toast(T('簽名讀取失敗，請重簽一次。', "Couldn't read the signature. Please sign again.")); }
 };
 
 /* ---------- 頁面組織 ---------- */
 function buildOrg() {
   grid.innerHTML = '';
   S.pages.forEach((p, n) => {
-    const c = document.createElement('div'); c.className = 'card'; c.dataset.id = p.id; c.tabIndex = 0; c.setAttribute('role', 'option'); c.setAttribute('aria-selected', S.orgSel.has(p.id)); c.setAttribute('aria-label', `第 ${n + 1} 頁`);
+    const c = document.createElement('div'); c.className = 'card'; c.dataset.id = p.id; c.tabIndex = 0; c.setAttribute('role', 'option'); c.setAttribute('aria-selected', S.orgSel.has(p.id)); c.setAttribute('aria-label', T(`第 ${n + 1} 頁`, `Page ${n + 1}`));
     const t = document.createElement('div'); t.className = 'cthumb'; const mobile = window.innerWidth <= 760; t.append(thumbNode(p, n, mobile ? 84 : 126, mobile ? 120 : 170));
-    const f = document.createElement('div'); f.className = 'cfoot'; f.innerHTML = `<span class="grip" title="拖曳調整順序">${icon('grip')}</span><span>${n + 1}</span><span class="ck">${icon('check')}</span>`;
+    const f = document.createElement('div'); f.className = 'cfoot'; f.innerHTML = `<span class="grip" title="${T('拖曳調整順序', 'Drag to reorder')}">${icon('grip')}</span><span>${n + 1}</span><span class="ck">${icon('check')}</span>`;
     c.append(t, f); grid.append(c);
   });
   syncOrg();
 }
 function syncOrg() {
   $$('.card', grid).forEach(c => c.setAttribute('aria-selected', S.orgSel.has(c.dataset.id)));
-  const n = S.orgSel.size; $('#orgCount').textContent = n ? `已選 ${n} 頁` : '點選頁面後可搬移、旋轉或刪除';
-  $('#oAll').querySelector('span').textContent = n === S.pages.length && n ? '取消全選' : '全選';
+  const n = S.orgSel.size; $('#orgCount').textContent = n ? T(`已選 ${n} 頁`, `${plural(n, 'page')} selected`) : T('點選頁面後可搬移、旋轉或刪除', 'Select pages to move, rotate, or delete them.');
+  $('#oAll').querySelector('span').textContent = n === S.pages.length && n ? T('取消全選', 'Deselect All') : T('全選', 'Select All');
   document.body.classList.toggle('org-none', !n); syncEdgesSoon();
 }
 let od = null, lastClick = null;
@@ -1268,7 +1499,7 @@ grid.addEventListener('pointermove', e => {
   if (!od || !od.can) return;
   if (!od.active) { if (Math.hypot(e.clientX - od.x, e.clientY - od.y) < 7) return; od.active = true; try { grid.setPointerCapture(od.pid); } catch (err) {}
     od.ids = S.orgSel.has(od.id) ? S.pages.filter(p => S.orgSel.has(p.id)).map(p => p.id) : [od.id]; od.ids.forEach(id => grid.querySelector(`.card[data-id="${id}"]`).classList.add('dragging'));
-    const g = document.createElement('div'); g.id = 'ghost'; g.textContent = od.ids.length > 1 ? `搬移 ${od.ids.length} 頁` : `搬移第 ${S.pages.findIndex(p => p.id === od.id) + 1} 頁`; document.body.append(g); od.ghost = g; }
+    const g = document.createElement('div'); g.id = 'ghost'; g.textContent = od.ids.length > 1 ? T(`搬移 ${od.ids.length} 頁`, `Moving ${od.ids.length} pages`) : (k => T(`搬移第 ${k} 頁`, `Moving page ${k}`))(S.pages.findIndex(p => p.id === od.id) + 1); document.body.append(g); od.ghost = g; }
   od.ghost.style.left = e.clientX + 14 + 'px'; od.ghost.style.top = e.clientY + 14 + 'px';
   $$('.ins-b,.ins-a', grid).forEach(c => c.classList.remove('ins-b', 'ins-a')); od.target = null;
   const c = (document.elementFromPoint(e.clientX, e.clientY) || grid).closest('.card');
@@ -1280,14 +1511,15 @@ function endOrg(e) {
   if (d.active) { d.ghost.remove(); $$('.ins-b,.ins-a,.dragging', grid).forEach(c => c.classList.remove('ins-b', 'ins-a', 'dragging'));
     if (d.target && e.type === 'pointerup') { const mv = S.pages.filter(p => d.ids.includes(p.id)); S.pages = S.pages.filter(p => !d.ids.includes(p.id)); const at = S.pages.findIndex(p => p.id === d.target.id) + (d.target.after ? 1 : 0); S.pages.splice(at, 0, ...mv); record(); refreshStructure(); } return; }
   if (e.type !== 'pointerup') return; const c = e.target.closest && e.target.closest('.card'); if (!c || c.dataset.id !== d.id) return;
-  if (e.shiftKey && lastClick) { const a = S.pages.findIndex(p => p.id === lastClick), b = S.pages.findIndex(p => p.id === d.id); for (let i = Math.min(a, b); i <= Math.max(a, b); i++) S.orgSel.add(S.pages[i].id); }
+  const a = e.shiftKey && lastClick ? S.pages.findIndex(p => p.id === lastClick) : -1;   // 上次點的頁可能已被刪除
+  if (a >= 0) { const b = S.pages.findIndex(p => p.id === d.id); for (let i = Math.min(a, b); i <= Math.max(a, b); i++) S.orgSel.add(S.pages[i].id); }
   else S.orgSel.has(d.id) ? S.orgSel.delete(d.id) : S.orgSel.add(d.id);
   lastClick = d.id; syncOrg();
 }
 grid.addEventListener('pointerup', endOrg); grid.addEventListener('pointercancel', endOrg);
 grid.addEventListener('keydown', e => { const c = e.target.closest('.card'); if (c && (e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); S.orgSel.has(c.dataset.id) ? S.orgSel.delete(c.dataset.id) : S.orgSel.add(c.dataset.id); syncOrg(); } });
 grid.addEventListener('dblclick', e => { const c = e.target.closest('.card'); if (!c) return; const n = S.pages.findIndex(p => p.id === c.dataset.id); setMode('view'); requestAnimationFrame(() => goPage(n)); });
-const needSel = () => { if (S.orgSel.size) return true; toast('請先點選要處理的頁面'); return false; };
+const needSel = () => { if (S.orgSel.size) return true; toast(T('請先點選要處理的頁面', 'Select the pages you want to work with first.')); return false; };
 const keepSel = fn => { const keep = new Set(S.orgSel); fn(); record(); refreshStructure(); keep.forEach(id => pageById(id) && S.orgSel.add(id)); syncOrg(); };
 $('#oAll').onclick = () => { if (S.orgSel.size === S.pages.length) S.orgSel.clear(); else S.pages.forEach(p => S.orgSel.add(p.id)); syncOrg(); };
 const rot = d => { if (needSel()) keepSel(() => S.pages.forEach(p => { if (S.orgSel.has(p.id)) p.rot = (p.rot + d + 360) % 360; })); };
@@ -1295,34 +1527,34 @@ $('#oRotL').onclick = () => rot(-90); $('#oRotR').onclick = () => rot(90);
 $('#oLeft').onclick = () => { if (needSel()) keepSel(() => { for (let i = 1; i < S.pages.length; i++) if (S.orgSel.has(S.pages[i].id) && !S.orgSel.has(S.pages[i - 1].id)) [S.pages[i - 1], S.pages[i]] = [S.pages[i], S.pages[i - 1]]; }); };
 $('#oRight').onclick = () => { if (needSel()) keepSel(() => { for (let i = S.pages.length - 2; i >= 0; i--) if (S.orgSel.has(S.pages[i].id) && !S.orgSel.has(S.pages[i + 1].id)) [S.pages[i + 1], S.pages[i]] = [S.pages[i], S.pages[i + 1]]; }); };
 $('#oDup').onclick = () => { if (needSel()) keepSel(() => { S.pages = S.pages.flatMap(p => S.orgSel.has(p.id) ? [p, { ...JSON.parse(JSON.stringify(p)), id: uid(), annots: p.annots.map(a => ({ ...JSON.parse(JSON.stringify(a)), id: uid() })) }] : [p]); }); };
-$('#oDel').onclick = () => { if (!needSel()) return; if (S.orgSel.size >= S.pages.length) return toast('文件至少要保留一頁'); const n = S.orgSel.size; S.pages = S.pages.filter(p => !S.orgSel.has(p.id)); S.orgSel.clear(); record(); refreshStructure(); toast(`已刪除 ${n} 頁，可按復原還原`); };
-$('#oBlank').onclick = async () => { const at = insertIndex(), ref = S.pages[Math.max(0, at - 1)], d = ref ? dispSize(ref) : A4; const src = await blankSource(d.w, d.h); S.pages.splice(at, 0, ...pagesOf(src)); record(); refreshStructure(); toast(`已在第 ${at + 1} 頁插入空白頁`); };
+$('#oDel').onclick = () => { if (!needSel()) return; if (S.orgSel.size >= S.pages.length) return toast(T('文件至少要保留一頁', 'A document must have at least one page.')); const n = S.orgSel.size; S.pages = S.pages.filter(p => !S.orgSel.has(p.id)); S.orgSel.clear(); record(); refreshStructure(); toast(T(`已刪除 ${n} 頁，可按復原還原`, `Deleted ${plural(n, 'page')}. Press Undo to restore.`)); };
+$('#oBlank').onclick = async () => { const at = insertIndex(), ref = S.pages[Math.max(0, at - 1)], d = ref ? dispSize(ref) : A4; const src = await blankSource(d.w, d.h); S.pages.splice(at, 0, ...pagesOf(src)); record(); refreshStructure(); toast(T(`已在第 ${at + 1} 頁插入空白頁`, `Inserted a blank page as page ${at + 1}.`)); };
 $('#oAdd').onclick = () => $('#fileAdd').click();
 $('#fileAdd').addEventListener('change', e => { const fs = [...e.target.files]; e.target.value = ''; addFiles(fs); });
-$('#oExtract').onclick = async () => { if (!needSel()) return; await exportPdf(S.pages.filter(p => S.orgSel.has(p.id)), (S.fileName || '文件') + '-擷取'); };
+$('#oExtract').onclick = async () => { if (!needSel()) return; await exportPdf(S.pages.filter(p => S.orgSel.has(p.id)), (S.fileName || T('文件', 'document')) + T('-擷取', '-extract')); };
 $('#oNum').onclick = async () => {
   const c = S.doc.num, opt = (v, l, cur) => `<option value="${v}"${v == cur ? ' selected' : ''}>${l}</option>`;
-  const r = await modal({ title: '頁碼', html: `<p>頁碼會顯示在每一頁，並寫入下載的 PDF；調整頁面順序後會自動重新編號。</p>
-    <div class="field"><label for="nOn">加上頁碼</label><input type="checkbox" id="nOn"${c.on ? ' checked' : ''}></div>
-    <div class="field"><label for="nPos">位置</label><select id="nPos">${opt('bc', '下方置中', c.pos)}${opt('br', '右下角', c.pos)}${opt('bl', '左下角', c.pos)}${opt('tc', '上方置中', c.pos)}${opt('tr', '右上角', c.pos)}</select></div>
-    <div class="field"><label for="nFmt">格式</label><select id="nFmt">${opt('n', '1', c.fmt)}${opt('nN', '1 / 12', c.fmt)}${opt('zh', '第 1 頁', c.fmt)}</select></div>
-    <div class="field"><label for="nStart">起始號碼</label><input type="number" id="nStart" min="0" value="${c.start}"></div>
-    <div class="field"><label for="nSize">字級</label><select id="nSize">${[8, 9, 10, 11, 12, 14].map(v => opt(v, v, c.size)).join('')}</select></div>`, actions: [{ label: '取消', value: 0 }, { label: '套用', value: 1, primary: true }] });
+  const r = await modal({ title: T('頁碼', 'Page Numbers'), html: `<p>${T('頁碼會顯示在每一頁，並寫入下載的 PDF；調整頁面順序後會自動重新編號。', 'Page numbers appear on every page and are included in the downloaded PDF. They update automatically when you reorder pages.')}</p>
+    <div class="field"><label for="nOn">${T('加上頁碼', 'Add page numbers')}</label><input type="checkbox" id="nOn"${c.on ? ' checked' : ''}></div>
+    <div class="field"><label for="nPos">${T('位置', 'Position')}</label><select id="nPos">${opt('bc', T('下方置中', 'Bottom Center'), c.pos)}${opt('br', T('右下角', 'Bottom Right'), c.pos)}${opt('bl', T('左下角', 'Bottom Left'), c.pos)}${opt('tc', T('上方置中', 'Top Center'), c.pos)}${opt('tr', T('右上角', 'Top Right'), c.pos)}</select></div>
+    <div class="field"><label for="nFmt">${T('格式', 'Format')}</label><select id="nFmt">${opt('n', '1', c.fmt)}${opt('nN', '1 / 12', c.fmt)}${opt('zh', T('第 1 頁', 'Page 1'), c.fmt)}</select></div>
+    <div class="field"><label for="nStart">${T('起始號碼', 'Start Number')}</label><input type="number" id="nStart" min="0" value="${c.start}"></div>
+    <div class="field"><label for="nSize">${T('字級', 'Size')}</label><select id="nSize">${[8, 9, 10, 11, 12, 14].map(v => opt(v, v, c.size)).join('')}</select></div>`, actions: [{ label: T('取消', 'Cancel'), value: 0 }, { label: T('套用', 'Apply'), value: 1, primary: true }] });
   if (!r || !r.value) return; const q = s => r.root.querySelector(s);
-  S.doc.num = { on: q('#nOn').checked, pos: q('#nPos').value, fmt: q('#nFmt').value, start: Math.max(0, parseInt(q('#nStart').value) || 1), size: +q('#nSize').value }; record(); refreshDocOv(); toast(S.doc.num.on ? '已加上頁碼' : '已移除頁碼');
+  S.doc.num = { on: q('#nOn').checked, pos: q('#nPos').value, fmt: q('#nFmt').value, start: Math.max(0, parseInt(q('#nStart').value) || 1), size: +q('#nSize').value }; record(); refreshDocOv(); toast(S.doc.num.on ? T('已加上頁碼', 'Page numbers added.') : T('已移除頁碼', 'Page numbers removed.'));
 };
 $('#oWm').onclick = async () => {
   const c = S.doc.wm, opt = (v, l, cur) => `<option value="${v}"${v == cur ? ' selected' : ''}>${l}</option>`;
-  const r = await modal({ title: '浮水印', html: `<p>浮水印文字會疊在每一頁中央，並寫入下載的 PDF。</p>
-    <div class="field"><label for="wOn">加上浮水印</label><input type="checkbox" id="wOn"${c.on ? ' checked' : ''}></div>
-    <div class="field"><label for="wText">文字</label><input type="text" id="wText" value="${esc(c.text)}" placeholder="例如：草稿、機密"></div>
-    <div class="field"><label for="wSize">大小</label><select id="wSize">${opt(36, '小', c.size)}${opt(54, '中', c.size)}${opt(80, '大', c.size)}</select></div>
-    <div class="field"><label for="wAngle">方向</label><select id="wAngle">${opt(45, '斜向 45°', c.angle)}${opt(0, '水平', c.angle)}</select></div>
-    <div class="field"><label for="wOp">濃淡</label><select id="wOp">${opt(0.1, '淡', c.op)}${opt(0.15, '適中', c.op)}${opt(0.3, '深', c.op)}</select></div>
-    <div class="field"><label for="wColor">顏色</label><select id="wColor">${opt('#6b7280', '灰', c.color)}${opt('#e03131', '紅', c.color)}${opt('#1971c2', '藍', c.color)}</select></div>`, actions: [{ label: '取消', value: 0 }, { label: '套用', value: 1, primary: true }] });
+  const r = await modal({ title: T('浮水印', 'Watermark'), html: `<p>${T('浮水印文字會疊在每一頁中央，並寫入下載的 PDF。', 'The watermark text is placed in the center of every page and included in the downloaded PDF.')}</p>
+    <div class="field"><label for="wOn">${T('加上浮水印', 'Add watermark')}</label><input type="checkbox" id="wOn"${c.on ? ' checked' : ''}></div>
+    <div class="field"><label for="wText">${T('文字', 'Text')}</label><input type="text" id="wText" value="${esc(c.text)}" placeholder="${T('例如：草稿、機密', 'e.g., DRAFT, CONFIDENTIAL')}"></div>
+    <div class="field"><label for="wSize">${T('大小', 'Size')}</label><select id="wSize">${opt(36, T('小', 'Small'), c.size)}${opt(54, T('中', 'Medium'), c.size)}${opt(80, T('大', 'Large'), c.size)}</select></div>
+    <div class="field"><label for="wAngle">${T('方向', 'Angle')}</label><select id="wAngle">${opt(45, T('斜向 45°', 'Diagonal 45°'), c.angle)}${opt(0, T('水平', 'Horizontal'), c.angle)}</select></div>
+    <div class="field"><label for="wOp">${T('濃淡', 'Opacity')}</label><select id="wOp">${opt(0.1, T('淡', 'Low'), c.op)}${opt(0.15, T('適中', 'Medium'), c.op)}${opt(0.3, T('深', 'High'), c.op)}</select></div>
+    <div class="field"><label for="wColor">${T('顏色', 'Color')}</label><select id="wColor">${opt('#6b7280', T('灰', 'Gray'), c.color)}${opt('#e03131', T('紅', 'Red'), c.color)}${opt('#1971c2', T('藍', 'Blue'), c.color)}</select></div>`, actions: [{ label: T('取消', 'Cancel'), value: 0 }, { label: T('套用', 'Apply'), value: 1, primary: true }] });
   if (!r || !r.value) return; const q = s => r.root.querySelector(s), text = q('#wText').value.trim();
-  if (q('#wOn').checked && !text) return toast('請輸入浮水印文字');
-  S.doc.wm = { on: q('#wOn').checked, text, size: +q('#wSize').value, angle: +q('#wAngle').value, op: +q('#wOp').value, color: q('#wColor').value }; record(); refreshDocOv(); toast(S.doc.wm.on ? '已加上浮水印' : '已移除浮水印');
+  if (q('#wOn').checked && !text) return toast(T('請輸入浮水印文字', 'Enter the watermark text.'));
+  S.doc.wm = { on: q('#wOn').checked, text, size: +q('#wSize').value, angle: +q('#wAngle').value, op: +q('#wOp').value, color: q('#wColor').value }; record(); refreshDocOv(); toast(S.doc.wm.on ? T('已加上浮水印', 'Watermark added.') : T('已移除浮水印', 'Watermark removed.'));
 };
 
 /* ---------- 匯出 ---------- */
@@ -1331,7 +1563,7 @@ function fieldParts(a) {
   // 簽署欄位輸出成一條簽名線＋下方小字說明（依顯示方向）
   const r = a.rot || 0, right = rotv(1, 0, r), down = rotv(0, 1, r), cs = [[a.x, a.y], [a.x + a.w, a.y], [a.x, a.y + a.h], [a.x + a.w, a.y + a.h]];
   const score = c => c[1] * down[1] + c[0] * down[0] - (c[0] * right[0] + c[1] * right[1]) * 1e-3, bl = cs.reduce((m, c) => score(c) > score(m) ? c : m, cs[0]), len = r % 180 ? a.h : a.w;
-  const x2 = bl[0] + right[0] * len, y2 = bl[1] + right[1] * len, cap = { sig: '簽名 Signature', name: '姓名 Name', date: '日期 Date' }[a.kind];
+  const x2 = bl[0] + right[0] * len, y2 = bl[1] + right[1] * len, cap = (EN ? { sig: 'Signature', name: 'Name', date: 'Date' } : { sig: '簽名 Signature', name: '姓名 Name', date: '日期 Date' })[a.kind];   // 英文介面不印中文
   return [{ type: 'line', x1: bl[0], y1: bl[1], x2, y2, color: '#8f989c', stroke: 0.7 }, { type: 'text', x: bl[0] + down[0] * 1.6, y: bl[1] + down[1] * 1.6, rot: r, text: cap, size: 6.5, color: '#8f989c', font: 'sans', bold: false }];
 }
 async function buildPdf(list, extra = {}) {
@@ -1339,9 +1571,9 @@ async function buildPdf(list, extra = {}) {
   const hex = c => { const n = parseInt(c.slice(1), 16); return L.rgb((n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255); };
   const total = S.pages.length, tcache = new Map(), rtext = async a => { const k = JSON.stringify([a.text, a.size, a.color, a.bold, a.font]); if (!tcache.has(k)) { const r = await rasterText(a); tcache.set(k, { ...r, im: await out.embedPng(r.bytes) }); } return tcache.get(k); };
   for (let li = 0; li < list.length; li++) {
-    if (li % 8 === 0 && list.length > 8) { $('#busyText').textContent = `產生 PDF 中… ${li + 1} / ${list.length}`; await sleep(0); }
+    if (li % 8 === 0 && list.length > 8) { $('#busyText').textContent = T(`產生 PDF 中… ${li + 1} / ${list.length}`, `Creating PDF… ${li + 1} / ${list.length}`); await sleep(0); }
     const p = list[li], n = Math.max(0, S.pages.indexOf(p)), src = S.sources.get(p.src), i = info(p);
-    if (!docs.has(p.src)) { const d = src.lib || await L.PDFDocument.load(src.bytes, { ignoreEncryption: true }); if (d.isEncrypted) throw new Error(`「${src.name}」受保護，無法寫入新檔。`); docs.set(p.src, d); }
+    if (!docs.has(p.src)) { const d = src.lib || await L.PDFDocument.load(src.bytes, { ignoreEncryption: true }); if (d.isEncrypted) throw Object.assign(new Error(T(`「${src.name}」受保護，無法寫入新檔。`, `"${src.name}" is protected and can't be written to a new file.`)), { code: 'protected' }); docs.set(p.src, d); }
     const sd = docs.get(p.src);
     const [pg] = await out.copyPages(sd, [p.idx]); out.addPage(pg); pg.setRotation(L.degrees((i.rot0 + p.rot) % 360));
     const d = dispSize(p), hasOv = S.doc.num.on || (S.doc.wm.on && S.doc.wm.text); if (!p.annots.length && !hasOv) continue;
@@ -1375,8 +1607,8 @@ async function buildPdf(list, extra = {}) {
   return out.save();
 }
 async function exportPdf(list, name, saveAs) {
-  flushNudge(); commitText(); busy(true, '產生 PDF 中…'); let bytes;
-  try { bytes = await buildPdf(list); } catch (e) { busy(false); console.error(e); toast(e.message && /受保護/.test(e.message) ? e.message : '產生 PDF 時發生錯誤，請再試一次。'); return false; }
+  flushNudge(); commitText(); busy(true, T('產生 PDF 中…', 'Creating PDF…')); let bytes;
+  try { bytes = await buildPdf(list); } catch (e) { busy(false); console.error(e); toast(e && e.code === 'protected' && e.message ? e.message : T('產生 PDF 時發生錯誤，請再試一次。', 'Something went wrong while creating the PDF. Please try again.')); return false; }
   busy(false); const snap = S.undo[S.undo.length - 1], whole = list === S.pages, blob = new Blob([bytes], { type: 'application/pdf' }), fn = safeName(name) + '.pdf';
   const ok = DESKTOP && whole ? await dkSave(blob, fn, { saveAs, adopt: true }) : await saveBlob(blob, fn);
   if (ok && whole) S.saved = snap; return ok;
@@ -1387,17 +1619,17 @@ async function dkSave(blob, filename, { saveAs = true, adopt = false } = {}) {
     const r = await DK.save({ data: await blob.arrayBuffer(), name: filename, path: !saveAs && adopt ? S.filePath : null });
     if (!r || r.canceled) return false;
     if (adopt) { S.filePath = r.path; S.fileName = r.name.replace(/\.pdf$/i, ''); $('#fileName').value = S.fileName; DK.setTitle(S.fileName); S.sample = false; syncMeta(); }
-    toast(r.backup ? `已儲存「${r.name}」，原檔已備份` : `已儲存「${r.name}」`); return true;
-  } catch (e) { toast(String(e && e.message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '') || '儲存失敗，請再試一次。'); return false; }
+    toast(r.backup ? T(`已儲存「${r.name}」，原檔已備份`, `Saved "${r.name}". The original was backed up.`) : T(`已儲存「${r.name}」`, `Saved "${r.name}".`)); return true;
+  } catch (e) { toast(String(e && e.message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '') || T('儲存失敗，請再試一次。', "Couldn't save. Please try again.")); return false; }
 }
 window.__pdfApp = Object.assign(window.__pdfApp || {}, { saveNow: () => exportPdf(S.pages, S.fileName, false),
   // 關閉視窗前由主程式呼叫：先把正在輸入的文字與微調確定下來，再判斷有沒有未儲存的修改
   isDirty: () => { try { flushNudge(); commitText(); } catch (e) {} return S.undo[S.undo.length - 1] !== S.saved; } });
-const safeName = n => (n || '文件').replace(/\.pdf$/i, '').replace(/[\\/:*?"<>|]/g, '_');
+const safeName = n => (n || T('文件', 'document')).replace(/\.pdf$/i, '').replace(/[\\/:*?"<>|]/g, '_');
 async function saveBlob(blob, filename) {
   if (DESKTOP) return dkSave(blob, filename, { saveAs: true });
-  if (dl) { try { await dl.save({ filename, data: blob }); toast(`已下載 ${filename}`); return true; } catch (e) { toast(e && e.code === 'declined' ? '已取消下載' : '這個畫面無法下載檔案，請改在 claude.ai 開啟此頁再試。'); return false; } }
-  try { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = filename; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 30000); toast(`已產生 ${filename}`); return true; } catch (e) { toast('這個畫面無法下載檔案。'); return false; }
+  if (dl) { try { await dl.save({ filename, data: blob }); toast(T(`已下載 ${filename}`, `Downloaded ${filename}`)); return true; } catch (e) { toast(e && e.code === 'declined' ? T('已取消下載', 'Download canceled.') : T('這個畫面無法下載檔案，請改在 claude.ai 開啟此頁再試。', "Downloads aren't available here. Open this page on claude.ai and try again.")); return false; } }
+  try { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = filename; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 30000); toast(T(`已產生 ${filename}`, `Created ${filename}`)); return true; } catch (e) { toast(T('這個畫面無法下載檔案。', "Downloads aren't available here.")); return false; }
 }
 /* 頁面存成圖片（多頁時打包成 zip） */
 const crcT = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
@@ -1416,7 +1648,7 @@ function zipStore(files) {
 async function pagesToImages(list) {
   const bytes = await buildPdf(list), doc = await pdfjsLib.getDocument(pdfOpts(bytes)).promise, files = [], base = safeName(S.fileName);
   try { for (let i = 1; i <= doc.numPages; i++) {
-    $('#busyText').textContent = `轉成圖片中… ${i} / ${doc.numPages}`; const pg = await doc.getPage(i), v1 = pg.getViewport({ scale: 1 }), vp = pg.getViewport({ scale: Math.min(2.2, Math.sqrt(12e6 / (v1.width * v1.height))) });
+    $('#busyText').textContent = T(`轉成圖片中… ${i} / ${doc.numPages}`, `Converting to images… ${i} / ${doc.numPages}`); const pg = await doc.getPage(i), v1 = pg.getViewport({ scale: 1 }), vp = pg.getViewport({ scale: Math.min(2.2, Math.sqrt(12e6 / (v1.width * v1.height))) });
     const c = document.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height); await pg.render({ canvasContext: c.getContext('2d', { alpha: false }), viewport: vp }).promise;
     files.push({ name: `${base}-${String(i).padStart(2, '0')}.jpg`, data: await canvasBytes(c, 'image/jpeg', 0.9) }); c.width = c.height = 1;
   } } finally { try { doc.destroy(); } catch (e) {} }
@@ -1424,9 +1656,9 @@ async function pagesToImages(list) {
 }
 window.__pdfApp = Object.assign(window.__pdfApp || {}, { pagesToImages, zipStore });
 $('#oImg').onclick = async () => {
-  const list = S.orgSel.size ? S.pages.filter(p => S.orgSel.has(p.id)) : S.pages; if (list.length > 60) return toast('一次最多存 60 頁，請先選取要存成圖片的頁面');
-  busy(true, '轉成圖片中…'); let files; try { files = await pagesToImages(list); } catch (e) { console.error(e); busy(false); return toast('轉成圖片時發生錯誤，請再試一次。'); } busy(false);
-  if (files.length === 1) saveBlob(new Blob([files[0].data], { type: 'image/jpeg' }), safeName(S.fileName) + '.jpg'); else saveBlob(zipStore(files), safeName(S.fileName) + '-圖片.zip');
+  const list = S.orgSel.size ? S.pages.filter(p => S.orgSel.has(p.id)) : S.pages; if (list.length > 60) return toast(T('一次最多存 60 頁，請先選取要存成圖片的頁面', 'You can save up to 60 pages at a time. Select the pages you want to save as images first.'));
+  busy(true, T('轉成圖片中…', 'Converting to images…')); let files; try { files = await pagesToImages(list); } catch (e) { console.error(e); busy(false); return toast(T('轉成圖片時發生錯誤，請再試一次。', 'Something went wrong while converting to images. Please try again.')); } busy(false);
+  if (files.length === 1) saveBlob(new Blob([files[0].data], { type: 'image/jpeg' }), safeName(S.fileName) + '.jpg'); else saveBlob(zipStore(files), safeName(S.fileName) + T('-圖片', '-images') + '.zip');
 };
 Object.assign(window.__pdfApp, { S, buildPdf, exportPdf });
 
@@ -1441,15 +1673,15 @@ async function pageHits(p, qn) {
 }
 function clearHits() { const old = [...S.hits.keys()]; S.hits.clear(); old.forEach(id => { const p = pageById(id); if (p) renderAnnots(p); }); }
 async function runSearch(q) {
-  const run = ++searchRun, hits = $('#hits'), infoEl = $('#searchInfo'); hits.innerHTML = ''; clearHits(); q = q.trim(); if (!q) { infoEl.textContent = '輸入關鍵字後按搜尋，點結果可跳到該頁。'; return; }
-  infoEl.textContent = '搜尋中…'; q = q.normalize('NFKC').replace(/\s+/g, ' ').replace(/([\u2e80-\u9fff]) (?=[\u2e80-\u9fff])/g, '$1'); const ql = q.toLowerCase(), qn = ql.replace(/\s+/g, ''); let count = 0, anyText = false;
+  const run = ++searchRun, hits = $('#hits'), infoEl = $('#searchInfo'); hits.innerHTML = ''; clearHits(); q = q.trim(); if (!q) { infoEl.textContent = T('輸入關鍵字後按搜尋，點結果可跳到該頁。', 'Enter a word and press Search. Click a result to jump to its page.'); return; }
+  infoEl.textContent = T('搜尋中…', 'Searching…'); q = q.normalize('NFKC').replace(/\s+/g, ' ').replace(/([\u2e80-\u9fff]) (?=[\u2e80-\u9fff])/g, '$1'); const ql = q.toLowerCase(), qn = ql.replace(/\s+/g, ''); let count = 0, anyText = false;
   for (let n = 0; n < S.pages.length && count < 300; n++) {
     const t = await pageText(S.pages[n]); if (run !== searchRun) return; if (t) anyText = true; const tl = t.toLowerCase(); let i = -1;
     if (qn && tl.replace(/\s+/g, '').includes(qn)) { try { const hr = await pageHits(S.pages[n], qn); if (run !== searchRun) return; if (hr.length) { S.hits.set(S.pages[n].id, hr); renderAnnots(S.pages[n]); } } catch (e) {} }
     while ((i = tl.indexOf(ql, i + 1)) >= 0 && count < 300) { count++; const b = document.createElement('button'); b.className = 'hit'; const a = Math.max(0, i - 14);
-      b.innerHTML = `<b>第 ${n + 1} 頁</b>　${esc(t.slice(a, i))}<mark>${esc(t.slice(i, i + q.length))}</mark>${esc(t.slice(i + q.length, i + q.length + 24))}`; b.onclick = () => { goPage(n); if (window.innerWidth <= 760) document.body.classList.add('side-closed'); }; hits.append(b); }
+      b.innerHTML = `${T(`<b>第 ${n + 1} 頁</b>　`, `<b>Page ${n + 1}</b>&ensp;`)}${esc(t.slice(a, i))}<mark>${esc(t.slice(i, i + q.length))}</mark>${esc(t.slice(i + q.length, i + q.length + 24))}`; b.onclick = () => { goPage(n); if (window.innerWidth <= 760) document.body.classList.add('side-closed'); }; hits.append(b); }
   }
-  infoEl.textContent = count ? `找到 ${count}${count >= 300 ? '+' : ''} 筆` : anyText ? `找不到「${q}」` : '這份文件沒有可搜尋的文字（可能是掃描檔或圖片）。';
+  infoEl.textContent = count ? T(`找到 ${count}${count >= 300 ? '+' : ''} 筆`, `Found ${count >= 300 ? '300+ results' : plural(count, 'result')}`) : anyText ? T(`找不到「${q}」`, `No results for "${q}"`) : T('這份文件沒有可搜尋的文字（可能是掃描檔或圖片）。', 'This document has no searchable text (it may be a scan or an image).');
 }
 $('#searchBox').addEventListener('submit', e => { e.preventDefault(); runSearch($('#searchInput').value); });
 function sidePane(n) { $$('.sidetabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.pane === n)); $('#paneThumbs').hidden = n !== 'thumbs'; $('#paneSearch').hidden = n !== 'search'; }
@@ -1469,7 +1701,7 @@ $('#btnSave').onclick = () => exportPdf(S.pages, S.fileName, false);
 async function compressPdf(bytes, dpi, q) {
   const doc = await pdfjsLib.getDocument(pdfOpts(bytes)).promise, out = await PDFLib.PDFDocument.create();
   try { for (let i = 1; i <= doc.numPages; i++) {
-    $('#busyText').textContent = `壓縮中… ${i} / ${doc.numPages}`; const pg = await doc.getPage(i), v1 = pg.getViewport({ scale: 1 }), vp = pg.getViewport({ scale: Math.min(dpi / 72, Math.sqrt(14e6 / (v1.width * v1.height))) });
+    $('#busyText').textContent = T(`壓縮中… ${i} / ${doc.numPages}`, `Compressing… ${i} / ${doc.numPages}`); const pg = await doc.getPage(i), v1 = pg.getViewport({ scale: 1 }), vp = pg.getViewport({ scale: Math.min(dpi / 72, Math.sqrt(14e6 / (v1.width * v1.height))) });
     const c = document.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height); await pg.render({ canvasContext: c.getContext('2d', { alpha: false }), viewport: vp }).promise;
     const im = await out.embedJpg(await canvasBytes(c, 'image/jpeg', q)); c.width = c.height = 1; out.addPage([v1.width, v1.height]).drawImage(im, { x: 0, y: 0, width: v1.width, height: v1.height });
   } } finally { try { doc.destroy(); } catch (e) {} }
@@ -1478,20 +1710,20 @@ async function compressPdf(bytes, dpi, q) {
 const mb = n => (n / 1048576).toFixed(n < 1048576 ? 2 : 1) + ' MB';
 $('#btnSaveOpt').onclick = async () => {
   flushNudge(); commitText();
-  const r = await modal({ title: DESKTOP ? '另存新檔' : '下載選項', html: `<div class="field"><label for="dzOn">壓縮檔案大小</label><input type="checkbox" id="dzOn"></div>
-    <div class="field"><label for="dzQ">壓縮程度</label><select id="dzQ"><option value="150,0.8">清晰（適合列印）</option><option value="110,0.72" selected>一般（適合傳送）</option><option value="80,0.6">最小（僅供瀏覽）</option></select></div>
-    <p style="font-size:12.5px">壓縮會把每一頁轉成圖片，檔案變小，但文字之後無法選取或搜尋。對掃描檔最有效；原本就很小的文字檔可能反而變大。</p>
-    <div class="field"><label for="dzPw">加上開啟密碼</label><input type="password" id="dzPw" autocomplete="new-password" placeholder="不設密碼就留空"></div>
-    <div class="field"><label for="dzPw2">再輸入一次</label><input type="password" id="dzPw2" autocomplete="new-password"></div>`, actions: [{ label: '取消', value: 0 }, { label: DESKTOP ? '選擇位置並儲存' : '下載', value: 1, primary: true }] });
+  const r = await modal({ title: DESKTOP ? T('另存新檔', 'Save As') : T('下載選項', 'Download Options'), html: `<div class="field"><label for="dzOn">${T('壓縮檔案大小', 'Reduce file size')}</label><input type="checkbox" id="dzOn"></div>
+    <div class="field"><label for="dzQ">${T('壓縮程度', 'Compression')}</label><select id="dzQ"><option value="150,0.8">${T('清晰（適合列印）', 'High Quality (for printing)')}</option><option value="110,0.72" selected>${T('一般（適合傳送）', 'Standard (for sharing)')}</option><option value="80,0.6">${T('最小（僅供瀏覽）', 'Smallest (for viewing only)')}</option></select></div>
+    <p style="font-size:12.5px">${T('壓縮會把每一頁轉成圖片，檔案變小，但文字之後無法選取或搜尋。對掃描檔最有效；原本就很小的文字檔可能反而變大。', 'Compression turns each page into an image. The file gets smaller, but its text can no longer be selected or searched. Works best on scanned documents; small text-based files may even get larger.')}</p>
+    <div class="field"><label for="dzPw">${T('加上開啟密碼', 'Password to open')}</label><input type="password" id="dzPw" autocomplete="new-password" placeholder="${T('不設密碼就留空', 'Leave blank for no password')}"></div>
+    <div class="field"><label for="dzPw2">${T('再輸入一次', 'Confirm password')}</label><input type="password" id="dzPw2" autocomplete="new-password"></div>`, actions: [{ label: T('取消', 'Cancel'), value: 0 }, { label: DESKTOP ? T('選擇位置並儲存', 'Save…') : T('下載', 'Download'), value: 1, primary: true }] });
   if (!r || !r.value) return; const q = k => r.root.querySelector(k), zip = q('#dzOn').checked, pw = q('#dzPw').value, cfg = q('#dzQ').value.split(',').map(Number);
-  if (pw && pw !== q('#dzPw2').value) return toast('兩次輸入的密碼不一樣，請重新設定。');
+  if (pw && pw !== q('#dzPw2').value) return toast(T('兩次輸入的密碼不一樣，請重新設定。', "The passwords don't match. Please enter them again."));
   if (!zip && !pw) return exportPdf(S.pages, S.fileName, true);
-  busy(true, '產生 PDF 中…'); let bytes, note = '';
+  busy(true, T('產生 PDF 中…', 'Creating PDF…')); let bytes, note = '';
   try {
     bytes = await buildPdf(S.pages); const before = bytes.length;
-    if (zip) { const small = await compressPdf(bytes, cfg[0], cfg[1]); if (small.length < before) { bytes = small; note = `已壓縮：${mb(before)} → ${mb(small.length)}`; } else note = '這份文件壓縮後不會更小，已保留原本的內容'; }
-    if (pw) { busy(true, '加密中…'); const X = await loadX(), d = await X.PDFDocument.load(bytes, { updateMetadata: false }); d.encrypt({ userPassword: pw, ownerPassword: pw }); bytes = await d.save(); }
-  } catch (e) { console.error(e); busy(false); return toast(pw ? '加密時發生錯誤，請確認網路連線後再試。' : '產生 PDF 時發生錯誤，請再試一次。'); }
+    if (zip) { const small = await compressPdf(bytes, cfg[0], cfg[1]); if (small.length < before) { bytes = small; note = T(`已壓縮：${mb(before)} → ${mb(small.length)}`, `Compressed: ${mb(before)} → ${mb(small.length)}`); } else note = T('這份文件壓縮後不會更小，已保留原本的內容', "Compressing wouldn't make this document smaller, so the original content was kept."); }
+    if (pw) { busy(true, T('加密中…', 'Encrypting…')); const X = await loadX(), d = await X.PDFDocument.load(bytes, { updateMetadata: false }); d.encrypt({ userPassword: pw, ownerPassword: pw }); bytes = await d.save(); }
+  } catch (e) { console.error(e); busy(false); return toast(pw ? T('加密時發生錯誤，請確認網路連線後再試。', 'Something went wrong while encrypting. Check your internet connection and try again.') : T('產生 PDF 時發生錯誤，請再試一次。', 'Something went wrong while creating the PDF. Please try again.')); }
   busy(false); const snap = S.undo[S.undo.length - 1], blob = new Blob([bytes], { type: 'application/pdf' }), ok = DESKTOP ? await dkSave(blob, safeName(S.fileName) + '.pdf', { saveAs: true, adopt: true }) : await saveBlob(blob, safeName(S.fileName) + '.pdf');
   if (ok && DESKTOP) S.saved = snap; if (ok && note) setTimeout(() => toast(note), 1200);
 };
@@ -1511,12 +1743,12 @@ function ppCfg() {
     custom: $('#ppCustom').value, paper: $('#ppPaper').value, orient: segVal('ppOrient'), scale: $('#ppScale').value, pct: clamp(parseInt($('#ppPct').value) || 100, 10, 400), nup: +$('#ppNup').value, duplex: $('#ppDuplex').value, color: segVal('ppColor'), q: +$('#ppQ').value };
 }
 function parseRange(t, total) {
-  const out = []; t = t.normalize('NFKC').replace(/[，、；;]/g, ',').replace(/[－—–~～至到]/g, '-').replace(/\s+/g, ''); if (!t) return { err: '請輸入要列印的頁碼。' };
+  const out = []; t = t.normalize('NFKC').replace(/[，、；;]/g, ',').replace(/[－—–~～至到]/g, '-').replace(/\s+/g, ''); if (!t) return { err: T('請輸入要列印的頁碼。', 'Enter the pages to print.') };
   for (const part of t.split(',').filter(Boolean)) {
     const m = part.match(/^(\d*)-(\d*)$/), one = part.match(/^\d+$/); let a, b;
-    if (one) a = b = +part; else if (m && (m[1] || m[2])) { a = m[1] ? +m[1] : 1; b = m[2] ? +m[2] : total; } else return { err: `無法辨識「${part}」，請用「1-3, 5」這樣的寫法。` };
-    if (a > b) return { err: `「${part}」的起訖頁顛倒了，請寫成 ${b}-${a}。` };
-    if (a < 1 || b > total) return { err: `這份文件只有 ${total} 頁，頁碼請填 1 到 ${total}。` };
+    if (one) a = b = +part; else if (m && (m[1] || m[2])) { a = m[1] ? +m[1] : 1; b = m[2] ? +m[2] : total; } else return { err: T(`無法辨識「${part}」，請用「1-3, 5」這樣的寫法。`, `Can't read "${part}". Use a format like "1-3, 5".`) };
+    if (a > b) return { err: T(`「${part}」的起訖頁顛倒了，請寫成 ${b}-${a}。`, `"${part}" is in reverse order. Write it as ${b}-${a}.`) };
+    if (a < 1 || b > total) return { err: T(`這份文件只有 ${total} 頁，頁碼請填 1 到 ${total}。`, `This document has only ${plural(total, 'page')}. Enter page numbers from 1 to ${total}.`) };
     for (let i = a; i <= b; i++) out.push(i - 1);
   }
   return { idx: out };
@@ -1524,7 +1756,7 @@ function parseRange(t, total) {
 function ppPages(c) {
   const n = S.pages.length;
   if (c.range === 'cur') return { idx: [clamp(S.cur, 0, n - 1)] };
-  if (c.range === 'sel') { const idx = S.pages.map((p, i) => S.orgSel.has(p.id) ? i : -1).filter(i => i >= 0); return idx.length ? { idx } : { err: '還沒有在「頁面」選取頁面。' }; }
+  if (c.range === 'sel') { const idx = S.pages.map((p, i) => S.orgSel.has(p.id) ? i : -1).filter(i => i >= 0); return idx.length ? { idx } : { err: T('還沒有在「頁面」選取頁面。', 'No pages are selected in Pages mode.') }; }
   if (c.range === 'custom') return parseRange(c.custom, n);
   return { idx: S.pages.map((_, i) => i) };
 }
@@ -1557,21 +1789,22 @@ async function ppCompose(si, dpi, forPrint) {
 const ppPaperCount = c => c.duplex === 'simplex' ? PP.sheets.length : Math.ceil(PP.sheets.length / 2);
 function ppSummary() {
   const c = PP.cfg, faces = PP.sheets.length, paper = c.duplex === 'simplex' ? faces : Math.ceil(faces / 2);
-  $('#ppSum').textContent = faces ? `${PP.list.length} 頁，印成 ${paper} 張紙${c.duplex !== 'simplex' && faces > 1 ? '（雙面）' : ''}${c.copies > 1 ? ` × ${c.copies} 份，共 ${paper * c.copies} 張` : ''}　${c.paper} ${PP.geo.land ? '橫向' : '直向'}` : '';
+  $('#ppSum').textContent = faces ? T(`${PP.list.length} 頁，印成 ${paper} 張紙${c.duplex !== 'simplex' && faces > 1 ? '（雙面）' : ''}${c.copies > 1 ? ` × ${c.copies} 份，共 ${paper * c.copies} 張` : ''}　${c.paper} ${PP.geo.land ? '橫向' : '直向'}`,
+    `${plural(PP.list.length, 'page')} on ${plural(paper, 'sheet')}${c.duplex !== 'simplex' && faces > 1 ? ' (two-sided)' : ''}${c.copies > 1 ? ` × ${plural(c.copies, 'copy', 'copies')}, ${plural(paper * c.copies, 'sheet')} total` : ''} · ${c.paper} ${PP.geo.land ? 'landscape' : 'portrait'}`) : '';
 }
 function ppRefresh() {
   if (!PP.doc) return; const c = ppCfg(), gen = ++PP.gen; PP.cfg = c; ppStore(c);
   $('#ppCustom').disabled = c.range !== 'custom'; $('#ppPctWrap').hidden = c.scale !== 'custom' || c.nup > 1; $('#ppScale').disabled = c.nup > 1; $('#ppScaleNote').hidden = c.nup < 2; $('#ppCollate').disabled = c.copies < 2;
   const r = ppPages(c), box = $('#ppSheets'); $('#ppErr').textContent = r.err && c.range === 'custom' && !c.custom.trim() ? '' : (r.err || '');
   if (PP.io) PP.io.disconnect(); box.innerHTML = '';
-  if (r.err) { PP.list = []; PP.sheets = []; $('#ppGo').disabled = $('#ppSys').disabled = true; box.innerHTML = `<p class="pp-empty">${esc(c.range === 'custom' && !c.custom.trim() ? '輸入要列印的頁碼後，這裡會顯示預覽。' : r.err)}</p>`; $('#ppSum').textContent = ''; return; }
+  if (r.err) { PP.list = []; PP.sheets = []; $('#ppGo').disabled = $('#ppSys').disabled = true; box.innerHTML = `<p class="pp-empty">${esc(c.range === 'custom' && !c.custom.trim() ? T('輸入要列印的頁碼後，這裡會顯示預覽。', 'Enter the pages to print to see a preview here.') : r.err)}</p>`; $('#ppSum').textContent = ''; return; }
   PP.list = r.idx; PP.sheets = []; for (let i = 0; i < PP.list.length; i += c.nup) PP.sheets.push(PP.list.slice(i, i + c.nup));
   PP.geo = ppGeometry(c, PP.list.map(i => PP.sizes[i])); $('#ppSys').disabled = !PP.sheets.length; $('#ppGo').disabled = !PP.sheets.length || !(PP.printers && PP.printers.length); ppSummary();
   const maxW = Math.min(box.clientWidth - 64, 760), maxH = Math.max(320, box.clientHeight - 80), k = Math.min(maxW / PP.geo.W, maxH / PP.geo.H), frag = document.createDocumentFragment();
   PP.io = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) { PP.io.unobserve(e.target); ppDraw(e.target, gen); } }, { root: box, rootMargin: '400px 0px' });
   PP.sheets.forEach((sh, i) => {
-    const d = document.createElement('div'); d.className = 'pp-sheet'; const label = c.duplex === 'simplex' || PP.sheets.length < 2 ? `第 ${i + 1} 張` : `第 ${Math.floor(i / 2) + 1} 張${i % 2 ? '背面' : '正面'}`;
-    d.innerHTML = `<div class="pp-paper" style="width:${PP.geo.W * k}px;height:${PP.geo.H * k}px" data-i="${i}"></div><div class="pp-cap">${label}（第 ${sh.map(n => n + 1).join('、')} 頁）</div>`; frag.append(d); PP.io.observe(d.firstChild);
+    const d = document.createElement('div'); d.className = 'pp-sheet'; const label = c.duplex === 'simplex' || PP.sheets.length < 2 ? T(`第 ${i + 1} 張`, `Sheet ${i + 1}`) : T(`第 ${Math.floor(i / 2) + 1} 張${i % 2 ? '背面' : '正面'}`, `Sheet ${Math.floor(i / 2) + 1}, ${i % 2 ? 'back' : 'front'}`);
+    d.innerHTML = `<div class="pp-paper" style="width:${PP.geo.W * k}px;height:${PP.geo.H * k}px" data-i="${i}"></div><div class="pp-cap">${T(`${label}（第 ${sh.map(n => n + 1).join('、')} 頁）`, `${label} (${sh.length > 1 ? 'pages' : 'page'} ${sh.map(n => n + 1).join(', ')})`)}</div>`; frag.append(d); PP.io.observe(d.firstChild);
   });
   box.append(frag); box.scrollTop = 0; ppKeepFocus();
 }
@@ -1586,46 +1819,46 @@ async function ppPrinters() {
   const sel = $('#ppPrinter'), saved = ppLoad().printer; let list = [];
   try { list = await DK.printers(); } catch (e) { console.error(e); }
   PP.printers = list;
-  sel.innerHTML = list.length ? list.map(p => `<option value="${esc(p.name)}">${esc(p.displayName || p.name)}${p.isDefault ? '（預設）' : ''}</option>`).join('') : '<option value="">找不到印表機</option>';
+  sel.innerHTML = list.length ? list.map(p => `<option value="${esc(p.name)}">${esc(p.displayName || p.name)}${p.isDefault ? T('（預設）', ' (default)') : ''}</option>`).join('') : `<option value="">${T('找不到印表機', 'No printers found')}</option>`;
   const def = list.find(p => p.name === saved) || list.find(p => p.isDefault) || list[0]; if (def) sel.value = def.name;
-  $('#ppPErr').textContent = list.length ? '' : '這台電腦找不到印表機，請先到 Windows 設定新增印表機。';
+  $('#ppPErr').textContent = list.length ? '' : T('這台電腦找不到印表機，請先到 Windows 設定新增印表機。', 'No printers were found on this computer. Add a printer in Windows Settings first.');
   $('#ppGo').disabled = !list.length || !PP.sheets.length; ppKeepFocus();
 }
 let ppReturn = null;
 async function printDoc() {
-  if (!DESKTOP) return toast('這個畫面無法直接列印，請先下載再列印。');
-  if (!$('#pp').hidden) return; flushNudge(); commitText(); busy(true, '準備列印預覽…'); const prs = PP.printers && PP.printers.length ? null : ppPrinters();
+  if (!DESKTOP) return toast(T('這個畫面無法直接列印，請先下載再列印。', "Printing isn't available here. Download the file and print it instead."));
+  if (!$('#pp').hidden) return; flushNudge(); commitText(); busy(true, T('準備列印預覽…', 'Preparing print preview…')); const prs = PP.printers && PP.printers.length ? null : ppPrinters();
   try {
     const bytes = await buildPdf(S.pages); if (PP.doc) { try { PP.doc.destroy(); } catch (e) {} }
     PP.doc = await pdfjsLib.getDocument(pdfOpts(bytes)).promise; PP.sizes = [];
     for (let i = 1; i <= PP.doc.numPages; i++) { const v = (await PP.doc.getPage(i)).getViewport({ scale: 1 }); PP.sizes.push({ w: v.width, h: v.height }); }
-  } catch (e) { console.error(e); busy(false); return toast('準備列印時發生錯誤，請再試一次。'); }
+  } catch (e) { console.error(e); busy(false); return toast(T('準備列印時發生錯誤，請再試一次。', 'Something went wrong while preparing to print. Please try again.')); }
   if (prs) await prs; busy(false); const st = ppLoad();
   if (st.paper) $('#ppPaper').value = st.paper; if (st.scale) $('#ppScale').value = st.scale; if (st.pct) $('#ppPct').value = st.pct; if (st.nup) $('#ppNup').value = st.nup; if (st.duplex) $('#ppDuplex').value = st.duplex; if (st.q) $('#ppQ').value = st.q;
   if (st.orient) segSet('ppOrient', st.orient); if (st.color) segSet('ppColor', st.color); if (st.collate != null) $('#ppCollate').checked = st.collate;
-  $('#ppCopies').value = 1; $('#ppAllN').textContent = `（${S.pages.length} 頁）`; $('#ppCurN').textContent = `（第 ${S.cur + 1} 頁）`;
-  const ns = S.pages.filter(p => S.orgSel.has(p.id)).length; $('#ppSelRow').hidden = !ns; $('#ppSelN').textContent = `（${ns} 頁）`;
+  $('#ppCopies').value = 1; $('#ppAllN').textContent = T(`（${S.pages.length} 頁）`, ` (${plural(S.pages.length, 'page')})`); $('#ppCurN').textContent = T(`（第 ${S.cur + 1} 頁）`, ` (page ${S.cur + 1})`);
+  const ns = S.pages.filter(p => S.orgSel.has(p.id)).length; $('#ppSelRow').hidden = !ns; $('#ppSelN').textContent = T(`（${ns} 頁）`, ` (${plural(ns, 'page')})`);
   $$('input[name=ppRange]').forEach(r => r.checked = r.value === (ns ? 'sel' : 'all'));
   ppReturn = document.activeElement; $('#ppGo').disabled = !(PP.printers && PP.printers.length); $('#pp').hidden = false; ppKeepFocus(); requestAnimationFrame(ppRefresh);
 }
 function ppClose() { if (PP.busy) return; $('#pp').hidden = true; PP.gen++; if (PP.io) PP.io.disconnect(); $('#ppSheets').innerHTML = ''; if (PP.doc) { try { PP.doc.destroy(); } catch (e) {} PP.doc = null; } if (ppReturn && ppReturn.focus) ppReturn.focus(); }
 async function ppGo(system) {
-  const c = ppCfg(); if (PP.busy || !PP.sheets.length) return; if (!system && !c.printer) return toast('請先選擇印表機。');
-  if (PP.sheets.length > 500) return toast('一次最多印 500 張，請縮小頁面範圍。');
+  const c = ppCfg(); if (PP.busy || !PP.sheets.length) return; if (!system && !c.printer) return toast(T('請先選擇印表機。', 'Select a printer first.'));
+  if (PP.sheets.length > 500) return toast(T('一次最多印 500 張，請縮小頁面範圍。', 'You can print up to 500 sheets at a time. Narrow the page range.'));
   PP.busy = true; let job = null;
   try {
     job = await DK.printBegin();
     for (let i = 0; i < PP.sheets.length; i++) {
-      busy(true, `準備列印… ${i + 1} / ${PP.sheets.length}`); const cv = await ppCompose(i, c.q, true), b = await canvasBytes(cv, 'image/jpeg', 0.92); cv.width = cv.height = 1;
+      busy(true, T(`準備列印… ${i + 1} / ${PP.sheets.length}`, `Preparing to print… ${i + 1} / ${PP.sheets.length}`)); const cv = await ppCompose(i, c.q, true), b = await canvasBytes(cv, 'image/jpeg', 0.92); cv.width = cv.height = 1;
       await DK.printAdd(job, i, b.buffer);
     }
-    busy(true, system ? '開啟系統列印對話框…' : '傳送到印表機…'); const g = PP.geo;
-    const res = await DK.printRun(job, { silent: !system, deviceName: c.printer, copies: c.copies, collate: c.collate, duplexMode: c.duplex, color: c.color !== 'bw', landscape: g.land, pageSize: ['A3', 'A4', 'A5', 'Letter', 'Legal'].includes(c.paper) ? c.paper : { width: Math.round(g.pw * 1000), height: Math.round(g.ph * 1000) }, sheet: [g.W, g.H], count: PP.sheets.length, title: S.fileName || '文件' });
+    busy(true, system ? T('開啟系統列印對話框…', 'Opening the system print dialog…') : T('傳送到印表機…', 'Sending to printer…')); const g = PP.geo;
+    const res = await DK.printRun(job, { silent: !system, deviceName: c.printer, copies: c.copies, collate: c.collate, duplexMode: c.duplex, color: c.color !== 'bw', landscape: g.land, pageSize: ['A3', 'A4', 'A5', 'Letter', 'Legal'].includes(c.paper) ? c.paper : { width: Math.round(g.pw * 1000), height: Math.round(g.ph * 1000) }, sheet: [g.W, g.H], count: PP.sheets.length, title: S.fileName || T('文件', 'document') });
     job = null; busy(false); PP.busy = false;
-    if (res && res.ok) { const n = ppPaperCount(c) * (system ? 1 : c.copies); ppClose(); toast(system ? '已送出列印' : `已送出列印，共 ${n} 張紙`); }
-    else if (res && /cancel/i.test(res.reason || '')) toast('已取消列印');
-    else toast('列印沒有完成' + (res && res.reason ? `（${res.reason}）` : '') + '，請確認印表機已開機並連線。');
-  } catch (e) { console.error(e); toast('列印時發生錯誤，請再試一次。'); }
+    if (res && res.ok) { const n = ppPaperCount(c) * (system ? 1 : c.copies); ppClose(); toast(system ? T('已送出列印', 'Sent to printer.') : T(`已送出列印，共 ${n} 張紙`, `Sent ${plural(n, 'sheet')} to the printer.`)); }
+    else if (res && /cancel/i.test(res.reason || '')) toast(T('已取消列印', 'Printing canceled.'));
+    else toast(T('列印沒有完成', "Printing didn't finish") + (res && res.reason ? T(`（${res.reason}）`, ` (${res.reason})`) : '') + T('，請確認印表機已開機並連線。', '. Make sure the printer is on and connected.'));
+  } catch (e) { console.error(e); toast(T('列印時發生錯誤，請再試一次。', 'Something went wrong while printing. Please try again.')); }
   finally { busy(false); PP.busy = false; if (job) DK.printAbort(job); }
 }
 if ($('#pp')) {
@@ -1655,22 +1888,23 @@ $('#btnPrint').onclick = printDoc; window.__pdfApp.printDoc = printDoc; window._
 /* 文字辨識（把頁面影像交給 Claude） */
 let ask = null; (async () => { try { if (window.claude && window.claude.use) ask = await window.claude.use('sample'); } catch (e) {} })();
 $('#btnOcr').onclick = async () => {
-  if (!ask) return toast('這個畫面無法使用文字辨識，請在 claude.ai 開啟此頁再試。');
-  const n = S.cur, p = S.pages[n], c0 = await modal({ title: `辨識第 ${n + 1} 頁的文字`, html: '<p>會把這一頁的影像傳給 Claude 辨識，並使用你的 Claude 用量。其他頁面與檔案本身不會傳出。</p>', actions: [{ label: '取消', value: 0 }, { label: '開始辨識', value: 1, primary: true }] }); if (!c0 || !c0.value) return;
+  if (!ask) return toast(T('這個畫面無法使用文字辨識，請在 claude.ai 開啟此頁再試。', "Text recognition isn't available here. Open this page on claude.ai and try again."));
+  const n = S.cur, p = S.pages[n], c0 = await modal({ title: T(`辨識第 ${n + 1} 頁的文字`, `Recognize Text on Page ${n + 1}`), html: T('<p>會把這一頁的影像傳給 Claude 辨識，並使用你的 Claude 用量。其他頁面與檔案本身不會傳出。</p>', '<p>An image of this page will be sent to Claude to recognize the text. This counts toward your Claude usage. Other pages and the file itself are not sent.</p>'), actions: [{ label: T('取消', 'Cancel'), value: 0 }, { label: T('開始辨識', 'Recognize'), value: 1, primary: true }] }); if (!c0 || !c0.value) return;
   let blobs; try {
     const pg = await S.sources.get(p.src).doc.getPage(p.idx + 1), d = dispSize(p), vp = pg.getViewport({ scale: Math.min(2400 / Math.max(d.w, d.h), 3), rotation: (info(p).rot0 + p.rot) % 360 }), c = document.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
-    await pg.render({ canvasContext: c.getContext('2d', { alpha: false }), viewport: vp }).promise; let lim = null; try { lim = await ask.limits(); } catch (e) {} if (!lim || !lim.images) return toast('這個畫面無法傳送影像給 Claude。');
+    await pg.render({ canvasContext: c.getContext('2d', { alpha: false }), viewport: vp }).promise; let lim = null; try { lim = await ask.limits(); } catch (e) {} if (!lim || !lim.images) return toast(T('這個畫面無法傳送影像給 Claude。', "Images can't be sent to Claude from here."));
     const cut = (y0, y1) => new Promise(ok => { const k = document.createElement('canvas'); k.width = c.width; k.height = Math.round((y1 - y0) * c.height); k.getContext('2d').drawImage(c, 0, -Math.round(y0 * c.height)); k.toBlob(ok, 'image/jpeg', 0.9); });
     blobs = lim.images.maxCount >= 2 && c.height > c.width ? [await cut(0, 0.53), await cut(0.47, 1)] : [await cut(0, 1)];
-  } catch (e) { console.error(e); return toast('無法準備頁面影像，請再試一次。'); }
-  const ctl = new AbortController(), pr = modal({ title: `第 ${n + 1} 頁的文字`, html: '<textarea id="ocrOut" readonly aria-label="辨識結果" style="width:100%;height:46vh;border:1px solid var(--line);border-radius:8px;padding:10px;background:var(--surface-2);line-height:1.6;resize:none">辨識中，約需十幾秒…</textarea>', actions: [{ label: '關閉', value: 0 }, { label: '複製文字', value: 1, primary: true }] });
+  } catch (e) { console.error(e); return toast(T('無法準備頁面影像，請再試一次。', "Couldn't prepare the page image. Please try again.")); }
+  const ctl = new AbortController(), pr = modal({ title: T(`第 ${n + 1} 頁的文字`, `Text on Page ${n + 1}`), html: `<textarea id="ocrOut" readonly aria-label="${T('辨識結果', 'Recognized text')}" style="width:100%;height:46vh;border:1px solid var(--line);border-radius:8px;padding:10px;background:var(--surface-2);line-height:1.6;resize:none">${T('辨識中，約需十幾秒…', 'Recognizing text. This takes about 10–20 seconds…')}</textarea>`, actions: [{ label: T('關閉', 'Close'), value: 0 }, { label: T('複製文字', 'Copy Text'), value: 1, primary: true }] });
   const box = $('#ocrOut'); let text = '', done = false;
-  pr.then(async r => { ctl.abort(); if (r && r.value && text) { try { await navigator.clipboard.writeText(text); toast('已複製辨識出的文字'); } catch (e) { toast('無法自動複製，請長按文字手動複製。'); } } });
+  pr.then(async r => { ctl.abort(); if (r && r.value && text) { try { await navigator.clipboard.writeText(text); toast(T('已複製辨識出的文字', 'Recognized text copied.')); } catch (e) { toast(T('無法自動複製，請長按文字手動複製。', "Couldn't copy automatically. Select the text and copy it manually.")); } } });
   try {
-    const res = await ask((blobs.length > 1 ? '這兩張圖是同一頁文件的上半部與下半部，中間有少量重疊。' : '這張圖是一頁文件。') + '請完整轉錄頁面上看得到的所有文字，保留原本的換行與段落；表格用空白對齊成列；重疊的部分不要重複；看不清楚的字用「□」代替。只輸出轉錄的文字本身，不要加任何說明或標題。', { images: blobs, signal: ctl.signal, onText: ({ text: t }) => { text = t; if (box.isConnected) box.value = t; } });
-    text = res.text; done = true; if (box.isConnected) box.value = text + (res.truncated ? '\n\n（內容太長，後面沒有辨識完）' : '');
+    const res = await ask(T((blobs.length > 1 ? '這兩張圖是同一頁文件的上半部與下半部，中間有少量重疊。' : '這張圖是一頁文件。') + '請完整轉錄頁面上看得到的所有文字，保留原本的換行與段落；表格用空白對齊成列；重疊的部分不要重複；看不清楚的字用「□」代替。只輸出轉錄的文字本身，不要加任何說明或標題。',
+      (blobs.length > 1 ? 'These two images are the top and bottom halves of the same document page, with a small overlap in the middle. ' : 'This image is one page of a document. ') + 'Transcribe all of the text visible on the page, keeping the original line breaks and paragraphs and the original language (do not translate). Align table columns with spaces. Do not repeat the overlapping part. Replace any characters you cannot read with "□". Output only the transcribed text itself, with no explanations or headings.'), { images: blobs, signal: ctl.signal, onText: ({ text: t }) => { text = t; if (box.isConnected) box.value = t; } });
+    text = res.text; done = true; if (box.isConnected) box.value = text + (res.truncated ? T('\n\n（內容太長，後面沒有辨識完）', '\n\n(The content was too long. The rest was not recognized.)') : '');
     const src = S.sources.get(p.src); if (!(src.texts[p.idx] || '').trim()) src.texts[p.idx] = text.normalize('NFKC').replace(/\s+/g, ' ');
-  } catch (e) { if (e && e.code === 'cancelled') return; const msg = e && e.code === 'not_granted' ? '沒有取得使用 Claude 的許可，無法辨識。' : e && e.code === 'rate_limited' ? '目前用量已達上限，請稍後再試。' : e && e.code === 'refused' ? 'Claude 無法處理這一頁的內容。' : '辨識時發生錯誤，請再試一次。'; if (box.isConnected) box.value = msg; else toast(msg); }
+  } catch (e) { if (e && e.code === 'cancelled') return; const msg = e && e.code === 'not_granted' ? T('沒有取得使用 Claude 的許可，無法辨識。', "Permission to use Claude wasn't granted, so the text can't be recognized.") : e && e.code === 'rate_limited' ? T('目前用量已達上限，請稍後再試。', "You've reached your usage limit. Please try again later.") : e && e.code === 'refused' ? T('Claude 無法處理這一頁的內容。', "Claude can't process the content of this page.") : T('辨識時發生錯誤，請再試一次。', 'Something went wrong during text recognition. Please try again.'); if (box.isConnected) box.value = msg; else toast(msg); }
 };
 $('#fileName').addEventListener('input', e => { S.fileName = e.target.value.trim(); if (DESKTOP) DK.setTitle(S.fileName); });
 $('#fileName').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); });
@@ -1692,7 +1926,7 @@ document.addEventListener('keydown', e => {
   if (typing) return;
   if (mod && k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); } else if (mod && k === 'y') { e.preventDefault(); redo(); }
   else if (mod && (k === '=' || k === '+')) { e.preventDefault(); setScale(S.scale * 1.2); } else if (mod && k === '-') { e.preventDefault(); setScale(S.scale / 1.2); }
-  else if (mod && k === 'c' && S.mode === 'edit' && S.sel) { const s = selAnnot(); if (s) { S.clip = JSON.stringify(s.a); toast('已複製物件，按 Ctrl+V 貼到目前頁面'); } }
+  else if (mod && k === 'c' && S.mode === 'edit' && S.sel) { const s = selAnnot(); if (s) { S.clip = JSON.stringify(s.a); toast(T('已複製物件，按 Ctrl+V 貼到目前頁面', 'Object copied. Press Ctrl+V to paste it on the current page.')); } }
   else if (mod && k === 'v' && S.mode === 'edit' && S.clip) { e.preventDefault(); const p = S.pages[S.cur], c = JSON.parse(S.clip); delete c.bg; c.id = uid(); const o = rotv(14, 14, (360 - p.rot) % 360); Object.assign(c, moved(c, o[0], o[1])); keepInPage(p, c); p.annots.push(c); S.clip = JSON.stringify(c); record(); setTool('select', true); select(p.id, c.id); }
   else if (mod && k === 'd' && S.mode === 'edit' && S.sel) { e.preventDefault(); $('#btnDup').click(); }
   else if (mod && k === 'a' && S.mode === 'org') { e.preventDefault(); S.pages.forEach(p => S.orgSel.add(p.id)); syncOrg(); }
@@ -1703,35 +1937,35 @@ document.addEventListener('keydown', e => {
 });
 /* 拖放檔案 */
 let dragDepth = 0; const hasFiles = e => e.dataTransfer && [...e.dataTransfer.types].includes('Files');
-document.addEventListener('dragenter', e => { if (!hasFiles(e)) return; dragDepth++; $('#drop').textContent = S.mode === 'org' ? '放開即可加入這份文件' : '放開即可開啟檔案'; $('#drop').hidden = false; });
+document.addEventListener('dragenter', e => { if (!hasFiles(e)) return; dragDepth++; $('#drop').textContent = S.mode === 'org' ? T('放開即可加入這份文件', 'Drop to add to this document') : T('放開即可開啟檔案', 'Drop to open the file'); $('#drop').hidden = false; });
 document.addEventListener('dragleave', e => { if (!hasFiles(e)) return; if (--dragDepth <= 0) { dragDepth = 0; $('#drop').hidden = true; } });
 document.addEventListener('dragover', e => { if (hasFiles(e)) e.preventDefault(); });
-document.addEventListener('drop', e => { if (!hasFiles(e)) return; e.preventDefault(); dragDepth = 0; $('#drop').hidden = true; const fs = [...e.dataTransfer.files].filter(f => f.type === 'application/pdf' || f.type.startsWith('image/') || /\.pdf$/i.test(f.name)); if (!fs.length) return toast('請放入 PDF 或圖片檔'); S.mode === 'org' ? addFiles(fs) : openMain(fs[0]); });
+document.addEventListener('drop', e => { if (!hasFiles(e)) return; e.preventDefault(); dragDepth = 0; $('#drop').hidden = true; const fs = [...e.dataTransfer.files].filter(f => f.type === 'application/pdf' || f.type.startsWith('image/') || /\.pdf$/i.test(f.name)); if (!fs.length) return toast(T('請放入 PDF 或圖片檔', 'Drop a PDF or image file.')); S.mode === 'org' ? addFiles(fs) : openMain(fs[0]); });
 if ($('#pp')) $('#pp').addEventListener('dragover', e => e.stopPropagation(), true);
 
 /* ---------- 桌面版：設定、預設程式、外部開檔 ---------- */
 let assocPoll = 0;
 async function assocState() { try { return await DK.assoc.status(); } catch (e) { return { supported: false }; } }
 async function makeDefault() {
-  let r; try { r = await DK.assoc.makeDefault(); } catch (e) { return toast('無法設定預設程式：' + String(e.message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '')); }
-  if (r && r.isDefault) return toast('PDF 工作檯已經是開啟 PDF 的預設程式');
-  toast('請在 Windows 跳出的視窗選「PDF 工作檯」，再按「一律」（Windows 10 請勾選「一律使用此應用程式」後按「確定」）', 12000); clearInterval(assocPoll); let n = 0;
-  assocPoll = setInterval(async () => { const st = await assocState(); if (st.isDefault) { clearInterval(assocPoll); toast('完成：PDF 檔案之後會用 PDF 工作檯開啟'); const el = $('#stAssoc'); if (el) el.outerHTML = assocHtml(st); } else if (++n > 90) clearInterval(assocPoll); }, 2000);
+  let r; try { r = await DK.assoc.makeDefault(); } catch (e) { return toast(T('無法設定預設程式：', "Couldn't set the default app: ") + String(e.message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '')); }
+  if (r && r.isDefault) return toast(T('PDF 工作檯已經是開啟 PDF 的預設程式', 'PDF Desk is already the default app for PDF files.'));
+  toast(T('請在 Windows 跳出的視窗選「PDF 工作檯」，再按「一律」（Windows 10 請勾選「一律使用此應用程式」後按「確定」）', 'In the Windows dialog, choose PDF Desk (listed as "PDF 工作檯"), then click "Always". On Windows 10, check "Always use this app to open .pdf files" and click "OK".'), 12000); clearInterval(assocPoll); let n = 0;
+  assocPoll = setInterval(async () => { const st = await assocState(); if (st.isDefault) { clearInterval(assocPoll); toast(T('完成：PDF 檔案之後會用 PDF 工作檯開啟', 'Done. PDF files will now open in PDF Desk.')); const el = $('#stAssoc'); if (el) el.outerHTML = assocHtml(st); } else if (++n > 90) clearInterval(assocPoll); }, 2000);
 }
-const assocHtml = st => `<div id="stAssoc"><p>${st.isDefault ? '<span class="st-state ok">' + icon('check') + ' 目前是開啟 PDF 的預設程式</span>' : '<span class="st-state">目前不是開啟 PDF 的預設程式</span>'}</p>
-  <div class="st-btns">${st.isDefault ? '' : '<button type="button" class="ib primary" id="stMake">設為 PDF 預設程式</button><button type="button" class="ib outline" id="stWin">開啟 Windows 預設應用程式設定</button>'}${st.registered ? '<button type="button" class="ib outline" id="stDel">移除檔案關聯</button>' : ''}</div></div>`;
+const assocHtml = st => `<div id="stAssoc"><p>${st.isDefault ? '<span class="st-state ok">' + icon('check') + T(' 目前是開啟 PDF 的預設程式', ' PDF Desk is the default app for PDF files.') + '</span>' : '<span class="st-state">' + T('目前不是開啟 PDF 的預設程式', 'PDF Desk is not the default app for PDF files.') + '</span>'}</p>
+  <div class="st-btns">${st.isDefault ? '' : '<button type="button" class="ib primary" id="stMake">' + T('設為 PDF 預設程式', 'Make Default PDF App') + '</button><button type="button" class="ib outline" id="stWin">' + T('開啟 Windows 預設應用程式設定', 'Open Windows Default Apps') + '</button>'}${st.registered ? '<button type="button" class="ib outline" id="stDel">' + T('移除檔案關聯', 'Remove File Association') + '</button>' : ''}</div></div>`;
 async function openSettings() {
   const st = await assocState(), info = await DK.info().catch(() => ({}));
-  const pr = modal({ title: '設定', html: `<section class="st-sec"><h3>PDF 預設程式</h3>${st.supported ? assocHtml(st) : '<p>這台電腦不支援設定預設程式。</p>'}</section>
-    <section class="st-sec"><h3>儲存與備份</h3><p>按「儲存」會直接覆蓋原檔。每次開啟檔案後第一次儲存前，會先備份原檔；備份資料夾保留最近 30 份。</p><div class="st-btns"><button type="button" class="ib outline" id="stBak">開啟備份資料夾</button></div></section>
-    <section class="st-sec"><h3>版本</h3><p>PDF 工作檯 v${esc(info.version || '')}</p></section>`, actions: [{ label: '關閉', value: 0, primary: true }] });
+  const pr = modal({ title: T('設定', 'Settings'), html: `<section class="st-sec"><h3>${T('PDF 預設程式', 'Default PDF App')}</h3>${st.supported ? assocHtml(st) : T('<p>這台電腦不支援設定預設程式。</p>', "<p>This computer doesn't support setting the default app.</p>")}</section>
+    <section class="st-sec"><h3>${T('儲存與備份', 'Saving and Backups')}</h3><p>${T('按「儲存」會直接覆蓋原檔。每次開啟檔案後第一次儲存前，會先備份原檔；備份資料夾保留最近 30 份。', '"Save" overwrites the original file. The first time you save after opening a file, the original is backed up first. The backup folder keeps the 30 most recent backups.')}</p><div class="st-btns"><button type="button" class="ib outline" id="stBak">${T('開啟備份資料夾', 'Open Backup Folder')}</button></div></section>
+    <section class="st-sec"><h3>${T('版本', 'Version')}</h3><p>${APP} v${esc(info.version || '')}</p></section>`, actions: [{ label: T('關閉', 'Close'), value: 0, primary: true }] });
   const root = $('#modalBg');
   root.addEventListener('click', async e => {
     const id = e.target.closest('button') && e.target.closest('button').id;
     if (id === 'stMake') makeDefault();
     else if (id === 'stWin') DK.assoc.openSettings();
     else if (id === 'stBak') DK.openBackups();
-    else if (id === 'stDel') { try { await DK.assoc.unregister(); toast('已移除檔案關聯'); $('#stAssoc').outerHTML = assocHtml(await assocState()); } catch (err) { toast('移除失敗，請再試一次。'); } }
+    else if (id === 'stDel') { try { await DK.assoc.unregister(); toast(T('已移除檔案關聯', 'File association removed.')); $('#stAssoc').outerHTML = assocHtml(await assocState()); } catch (err) { toast(T('移除失敗，請再試一次。', "Couldn't remove the file association. Please try again.")); } }
   });
   await pr; clearInterval(assocPoll);
 }
@@ -1742,22 +1976,22 @@ async function openExternal(f) {
 }
 if (DESKTOP) {
   $('#btnPrint').hidden = false; $('#btnOcr').hidden = true; $('#btnSettings').hidden = false; $('#btnSettings').onclick = openSettings;
-  const sv = $('#btnSave'); sv.title = '儲存 (Ctrl+S)'; sv.setAttribute('aria-label', '儲存'); sv.querySelector('span').textContent = '儲存';
-  const so = $('#btnSaveOpt'); so.title = '另存新檔，可壓縮或加上密碼 (Ctrl+Shift+S)'; so.setAttribute('aria-label', '另存新檔');
+  const sv = $('#btnSave'); sv.title = T('儲存 (Ctrl+S)', 'Save (Ctrl+S)'); sv.setAttribute('aria-label', T('儲存', 'Save')); sv.querySelector('span').textContent = T('儲存', 'Save');
+  const so = $('#btnSaveOpt'); so.title = T('另存新檔，可壓縮或加上密碼 (Ctrl+Shift+S)', 'Save As: compress or add a password (Ctrl+Shift+S)'); so.setAttribute('aria-label', T('另存新檔', 'Save As'));
   DK.onOpenFile(openExternal);
 }
 
 /* ---------- 電子簽署：請對方簽署 ---------- */
-const SIGN_URL = 'https://albertliuspielbery-cloud.github.io/pdf-sign/';
+const SIGN_URL = 'https://albertliuspielbery-cloud.github.io/pdf-sign/' + (EN ? '?lang=en' : '');   // 英文寄件人給的連結，簽署畫面也用英文
 const SIGNONLY = () => !!window.PDFDESK_SIGNSITE || location.hash === '#sign';
 const sha256 = async u8 => [...new Uint8Array(await crypto.subtle.digest('SHA-256', u8))].map(b => b.toString(16).padStart(2, '0')).join('');
 const lsGet = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } }, lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
 const pad2 = n => String(n).padStart(2, '0');
 const fmtDate = d => `${d.getFullYear()}/${pad2(d.getMonth() + 1)}/${pad2(d.getDate())}`;
-const fmtTime = d => { const o = -d.getTimezoneOffset(), sg = o >= 0 ? '+' : '-', a = Math.abs(o); return `${fmtDate(d)} ${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}（UTC${sg}${pad2(a / 60 | 0)}:${pad2(a % 60)}）`; };
+const fmtTime = d => { const o = -d.getTimezoneOffset(), sg = o >= 0 ? '+' : '-', a = Math.abs(o); return `${fmtDate(d)} ${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}${T('（', ' (')}UTC${sg}${pad2(a / 60 | 0)}:${pad2(a % 60)}${T('）', ')')}`; };
 function base2disp(p, x, y) { const i = info(p); return p.rot === 90 ? [i.H - y, x] : p.rot === 180 ? [i.W - x, i.H - y] : p.rot === 270 ? [y, i.W - x] : [x, y]; }
 function dispRect(p, a) { const c = [[a.x, a.y], [a.x + a.w, a.y + a.h]].map(([x, y]) => base2disp(p, x, y)); const x = Math.min(c[0][0], c[1][0]), y = Math.min(c[0][1], c[1][1]); return { x, y, w: Math.abs(c[0][0] - c[1][0]), h: Math.abs(c[0][1] - c[1][1]) }; }
-const fieldCount = fs => ['sig', 'name', 'date'].map(k => [k, fs.filter(f => f.kind === k).length]).filter(x => x[1]).map(([k, n]) => `${FIELD_LABEL[k]} ${n} 處`).join('、');
+const fieldCount = fs => ['sig', 'name', 'date'].map(k => [k, fs.filter(f => f.kind === k).length]).filter(x => x[1]).map(([k, n]) => EN ? plural(n, { sig: 'signature', name: 'name', date: 'date' }[k]) : `${FIELD_LABEL[k]} ${n} 處`).join(T('、', ', '));
 
 $$('#fieldKind button').forEach(b => b.addEventListener('click', () => {
   const s = selAnnot(); S.fieldKind = b.dataset.v;
@@ -1767,25 +2001,25 @@ $$('#fieldKind button').forEach(b => b.addEventListener('click', () => {
 $('#btnSendSign').onclick = exportForSigning;
 
 async function exportForSigning() {
-  flushNudge(); commitText(); if (S.signReq && !S.signReq.done) return toast('這是別人請你簽署的檔案，請直接簽署。');
+  flushNudge(); commitText(); if (S.signReq && !S.signReq.done) return toast(T('這是別人請你簽署的檔案，請直接簽署。', 'This file was sent to you for signing. Please sign it.'));
   const fields = []; S.pages.forEach((p, n) => p.annots.forEach(a => { if (a.type === 'field') { const r = dispRect(p, a); fields.push({ p: n, kind: a.kind, x: +r.x.toFixed(2), y: +r.y.toFixed(2), w: +r.w.toFixed(2), h: +r.h.toFixed(2) }); } }));
-  if (!fields.some(f => f.kind === 'sig')) { if (S.mode !== 'edit') setMode('edit'); setTool('field'); return toast('請先在頁面上放至少一個「簽名」欄位。'); }
-  const r = await modal({ title: '匯出待簽署檔', html: `<p>共 ${fields.length} 個欄位：${fieldCount(fields)}。對方打開後輸入姓名，就會自動產生簽名並填好這些欄位。</p>
-    <label class="sg-agree"><input type="checkbox" id="exRec" checked> 簽好的檔案最後附上一頁「電子簽署紀錄」（簽署人、時間、檔案指紋）</label>
-    <label class="sg-agree" style="margin-top:10px"><input type="checkbox" id="exLock" checked> 簽好後鎖定文件，避免被其他 PDF 軟體修改</label>`, actions: [{ label: '取消', value: 0 }, { label: '匯出', value: 1, primary: true }] });
+  if (!fields.some(f => f.kind === 'sig')) { if (S.mode !== 'edit') setMode('edit'); setTool('field'); return toast(T('請先在頁面上放至少一個「簽名」欄位。', 'Place at least one "Signature" field on the page first.')); }
+  const r = await modal({ title: T('匯出待簽署檔', 'Export for Signing'), html: T(`<p>共 ${fields.length} 個欄位：${fieldCount(fields)}。對方打開後輸入姓名，就會自動產生簽名並填好這些欄位。</p>`, `<p>${plural(fields.length, 'field')}: ${fieldCount(fields)}. When the signer opens the file and enters their name, a signature is created and these fields are filled in automatically.</p>`) + `
+    <label class="sg-agree"><input type="checkbox" id="exRec" checked> ${T('簽好的檔案最後附上一頁「電子簽署紀錄」（簽署人、時間、檔案指紋）', 'Add an "E-Signature Record" page to the end of the signed file (signer, time, file fingerprint)')}</label>
+    <label class="sg-agree" style="margin-top:10px"><input type="checkbox" id="exLock" checked> ${T('簽好後鎖定文件，避免被其他 PDF 軟體修改', 'Lock the document after signing to help prevent changes in other PDF apps')}</label>`, actions: [{ label: T('取消', 'Cancel'), value: 0 }, { label: T('匯出', 'Export'), value: 1, primary: true }] });
   if (!r || !r.value) return; const record_ = r.root.querySelector('#exRec').checked, lock = r.root.querySelector('#exLock').checked;
-  const meta = { v: 1, id: (uid() + uid()).slice(0, 12).toUpperCase(), title: S.fileName || '文件', created: new Date().toISOString(), record: record_, lock, fields };
-  busy(true, '產生待簽署檔…'); let bytes;
-  try { bytes = await buildPdf(S.pages, { info: { PDFDeskSign: JSON.stringify(meta) } }); } catch (e) { console.error(e); busy(false); return toast('產生檔案時發生錯誤，請再試一次。'); }
+  const meta = { v: 1, id: (uid() + uid()).slice(0, 12).toUpperCase(), title: S.fileName || T('文件', 'Document'), created: new Date().toISOString(), record: record_, lock, fields };
+  busy(true, T('產生待簽署檔…', 'Creating file for signing…')); let bytes;
+  try { bytes = await buildPdf(S.pages, { info: { PDFDeskSign: JSON.stringify(meta) } }); } catch (e) { console.error(e); busy(false); return toast(T('產生檔案時發生錯誤，請再試一次。', 'Something went wrong while creating the file. Please try again.')); }
   const hash = await sha256(bytes); busy(false);
   const sent = lsGet('pdfdesk.sent', []); sent.push({ hash, id: meta.id, name: meta.title, time: meta.created }); lsSet('pdfdesk.sent', sent.slice(-300));
-  const fn = safeName(S.fileName).replace(/-?已簽署$/, '') + '-待簽署.pdf';
+  const fn = safeName(S.fileName).replace(/(?:-?已簽署|-signed)$/i, '') + T('-待簽署.pdf', '-to-sign.pdf');
   if (!await saveBlob(new Blob([bytes], { type: 'application/pdf' }), fn)) return;
   S.saved = S.undo[S.undo.length - 1];   // 內容已存進待簽署檔，之後開別的檔不必再問
-  const g = modal({ title: '待簽署檔已產生', html: `<ol class="sg-steps"><li>把「${esc(fn)}」傳給對方（LINE、Email 都可以）。</li><li>請對方用下面這個網址打開，選擇這個檔案後簽署：</li></ol>
-    <div class="sg-url"><input id="sgLink" readonly value="${esc(SIGN_URL)}" aria-label="簽署網址"><button type="button" class="ib outline" id="sgCopy">複製網址</button></div>
-    <ol class="sg-steps" start="3"><li>對方簽好會得到「…-已簽署.pdf」，請他傳回給你。用這個程式打開，可以看到簽署人與時間。</li></ol>`, actions: [{ label: '完成', value: 0, primary: true }] });
-  $('#sgCopy').onclick = async () => { try { await navigator.clipboard.writeText(SIGN_URL); toast('已複製網址'); } catch (e) { $('#sgLink').select(); toast('請長按網址手動複製'); } };
+  const g = modal({ title: T('待簽署檔已產生', 'File Ready for Signing'), html: T(`<ol class="sg-steps"><li>把「${esc(fn)}」傳給對方（LINE、Email 都可以）。</li><li>請對方用下面這個網址打開，選擇這個檔案後簽署：</li></ol>`, `<ol class="sg-steps"><li>Send "${esc(fn)}" to the signer (by email, LINE, or any messaging app).</li><li>Ask them to open this link, choose the file, and sign it:</li></ol>`) + `
+    <div class="sg-url"><input id="sgLink" readonly value="${esc(SIGN_URL)}" aria-label="${T('簽署網址', 'Signing link')}"><button type="button" class="ib outline" id="sgCopy">${T('複製網址', 'Copy Link')}</button></div>
+    <ol class="sg-steps" start="3"><li>${T('對方簽好會得到「…-已簽署.pdf」，請他傳回給你。用這個程式打開，可以看到簽署人與時間。', 'After signing, they get "…-signed.pdf". Ask them to send it back to you, then open it in this app to see who signed and when.')}</li></ol>`, actions: [{ label: T('完成', 'Done'), value: 0, primary: true }] });
+  $('#sgCopy').onclick = async () => { try { await navigator.clipboard.writeText(SIGN_URL); toast(T('已複製網址', 'Link copied.')); } catch (e) { $('#sgLink').select(); toast(T('請長按網址手動複製', 'Press and hold the link to copy it.')); } };
   await g;
 }
 
@@ -1809,22 +2043,22 @@ function renderSignBar() {
   const touch = matchMedia('(pointer:coarse)').matches;
   if (S.signReq && !S.signReq.done) {
     const ids = S.signReq.ids, n = ids.size, fs = S.pages.flatMap(p => p.annots.filter(a => ids.has(a.id))), pgs = S.pages.map((p, i) => p.annots.some(a => ids.has(a.id)) ? i + 1 : 0).filter(Boolean);
-    const where = S.pages.length > 1 ? `黃色框在第 ${pgs.join('、')} 頁。` : '';
-    const sub = S.signReq.mine && !so ? '這是你在這台電腦匯出的待簽署檔，請把它傳給對方簽署。' : `${where}先看過內容，再按「開始簽署」。`;
-    bar.innerHTML = `<div class="sb-msg">${icon('inkpen')}<div>這份文件請你簽署（${fieldCount(fs)}）<div class="sb-sub">${sub}</div></div></div><button type="button" class="ib primary" id="sbGo">開始簽署</button>`;
+    const where = S.pages.length > 1 ? T(`黃色框在第 ${pgs.join('、')} 頁。`, `The yellow boxes are on ${pgs.length > 1 ? 'pages' : 'page'} ${pgs.join(', ')}. `) : '';
+    const sub = S.signReq.mine && !so ? T('這是你在這台電腦匯出的待簽署檔，請把它傳給對方簽署。', 'You exported this file for signing on this computer. Send it to the person who needs to sign it.') : T(`${where}先看過內容，再按「開始簽署」。`, `${where}Review the document, then ${touch ? 'tap' : 'click'} "Start Signing".`);
+    bar.innerHTML = `<div class="sb-msg">${icon('inkpen')}<div>${T(`這份文件請你簽署（${fieldCount(fs)}）`, `Please sign this document (${fieldCount(fs)})`)}<div class="sb-sub">${sub}</div></div></div><button type="button" class="ib primary" id="sbGo">${T('開始簽署', 'Start Signing')}</button>`;
     bar.hidden = false; $('#sbGo').onclick = openSign;
   } else if (S.signReq && S.signReq.done) {
     const ok = S.signReq.saveOk !== false, nm = esc(S.signReq.outName || '');
-    if (ok) bar.innerHTML = `<div class="sb-msg">${icon('check')}<div>簽署完成，已下載「${nm}」。<div class="sb-sub">請把這個檔案傳回給對方（LINE 可用「檔案」傳送）。${touch ? '找不到檔案的話：iPhone 在「檔案」App 的「下載項目」，Android 在「下載」資料夾。' : ''}</div></div></div><button type="button" class="ib outline" id="sbAgain">再下載一次</button>${so ? '<button type="button" class="ib outline" id="sbOther">簽另一份</button>' : ''}`;
-    else { bar.className = 'sb-warn'; bar.innerHTML = `<div class="sb-msg">${icon('inkpen')}<div>已簽好，但檔案沒有下載成功。<div class="sb-sub">請按「再下載一次」。還是不行的話，請改用 Safari 或 Chrome 開啟這個網頁再簽一次。</div></div></div><button type="button" class="ib primary" id="sbAgain">再下載一次</button>`; }
+    if (ok) bar.innerHTML = `<div class="sb-msg">${icon('check')}<div>${T(`簽署完成，已下載「${nm}」。`, `Signed. "${nm}" has been downloaded.`)}<div class="sb-sub">${T('請把這個檔案傳回給對方（LINE 可用「檔案」傳送）。', 'Send this file back to the sender (in LINE, send it as a file).')}${touch ? T('找不到檔案的話：iPhone 在「檔案」App 的「下載項目」，Android 在「下載」資料夾。', ' Can\'t find it? On iPhone, check Downloads in the Files app. On Android, check the Download folder.') : ''}</div></div></div><button type="button" class="ib outline" id="sbAgain">${T('再下載一次', 'Download Again')}</button>${so ? `<button type="button" class="ib outline" id="sbOther">${T('簽另一份', 'Sign Another')}</button>` : ''}`;
+    else { bar.className = 'sb-warn'; bar.innerHTML = `<div class="sb-msg">${icon('inkpen')}<div>${T('已簽好，但檔案沒有下載成功。', 'Signed, but the file didn\'t download.')}<div class="sb-sub">${T('請按「再下載一次」。還是不行的話，請改用 Safari 或 Chrome 開啟這個網頁再簽一次。', `${touch ? 'Tap' : 'Click'} "Download Again". If that doesn't work, open this page in Safari or Chrome and sign again.`)}</div></div></div><button type="button" class="ib primary" id="sbAgain">${T('再下載一次', 'Download Again')}</button>`; }
     bar.hidden = false; $('#sbAgain').onclick = async () => { S.signReq.saveOk = await saveBlob(new Blob([S.signReq.outBytes], { type: 'application/pdf' }), S.signReq.outName); renderSignBar(); }; const o = $('#sbOther'); if (o) o.onclick = () => $('#fileMain').click();
   } else if (S.signedInfo) {
     const si = S.signedInfo, mine = lsGet('pdfdesk.sent', []).find(x => x.hash === si.pendingHash), t = si.time ? fmtTime(new Date(si.time)) : '';
-    if (so) bar.innerHTML = `<div class="sb-msg">${icon('check')}<div>這份文件已由「${esc(si.signer || '')}」簽署完成，不需要再簽。<div class="sb-sub">簽署時間：${esc(t)}。如果要簽的是另一份，請選擇對方傳來的「待簽署」檔。</div></div></div><button type="button" class="ib outline" id="sbOther">選擇其他檔案</button>`;
-    else bar.innerHTML = `<div class="sb-msg">${icon('check')}<div>已由「${esc(si.signer || '')}」簽署　${esc(t)}<div class="sb-sub">${mine ? '簽署紀錄裡的檔案指紋，和你在這台電腦傳出的待簽署檔相符。' : '這台電腦（或這個版本的程式）沒有你傳出這份檔案的紀錄，無法比對。'}之後再修改、另存的檔案就不是原本的簽署版本。</div></div></div>`;
+    if (so) bar.innerHTML = `<div class="sb-msg">${icon('check')}<div>${T(`這份文件已由「${esc(si.signer || '')}」簽署完成，不需要再簽。`, `This document has already been signed by "${esc(si.signer || '')}". You don't need to sign it again.`)}<div class="sb-sub">${T(`簽署時間：${esc(t)}。如果要簽的是另一份，請選擇對方傳來的「待簽署」檔。`, `Signed on ${esc(t)}. To sign a different document, choose the file for signing that was sent to you.`)}</div></div></div><button type="button" class="ib outline" id="sbOther">${T('選擇其他檔案', 'Choose Another File')}</button>`;
+    else bar.innerHTML = `<div class="sb-msg">${icon('check')}<div>${T(`已由「${esc(si.signer || '')}」簽署　${esc(t)}`, `Signed by "${esc(si.signer || '')}" on ${esc(t)}`)}<div class="sb-sub">${mine ? T('簽署紀錄裡的檔案指紋，和你在這台電腦傳出的待簽署檔相符。', 'The file fingerprint in the signing record matches the file for signing you sent from this computer. ') : T('這台電腦（或這個版本的程式）沒有你傳出這份檔案的紀錄，無法比對。', 'This computer (or this version of the app) has no record of you sending this file, so the fingerprint can\'t be checked. ')}${T('之後再修改、另存的檔案就不是原本的簽署版本。', 'Any copy you edit or save from now on is no longer the original signed version.')}</div></div></div>`;
     bar.hidden = false; const o = $('#sbOther'); if (o) o.onclick = () => $('#fileMain').click();
   } else if (so && !S.sample) {
-    bar.className = 'sb-warn'; bar.innerHTML = `<div class="sb-msg">${icon('inkpen')}<div>這份檔案沒有需要簽署的地方。<div class="sb-sub">請確認對方傳的是檔名有「待簽署」的檔案。</div></div></div><button type="button" class="ib outline" id="sbOther">選擇其他檔案</button>`;
+    bar.className = 'sb-warn'; bar.innerHTML = `<div class="sb-msg">${icon('inkpen')}<div>${T('這份檔案沒有需要簽署的地方。', 'This file has nothing to sign.')}<div class="sb-sub">${T('請確認對方傳的是檔名有「待簽署」的檔案。', 'Make sure you were sent the file for signing. Its name ends in "-to-sign" (or "-待簽署" if sent from the Chinese version).')}</div></div></div><button type="button" class="ib outline" id="sbOther">${T('選擇其他檔案', 'Choose Another File')}</button>`;
     bar.hidden = false; $('#sbOther').onclick = () => $('#fileMain').click();
   } else bar.hidden = true;
 }
@@ -1836,8 +2070,8 @@ async function sigFontsReady(text) {
   const t = text || '王小明 Ab';
   try { await Promise.race([Promise.all(['PDFSign CY', 'PDFSign WK', 'PDFSign DS'].map(f => document.fonts.load(`64px "${f}"`, t))), sleep(6000)]); } catch (e) {}
 }
-const SIG_STYLES = { cy: { fam: '"PDFSign CY","PDFSign WK",cursive', label: '手寫體' }, wk: { fam: '"PDFSign WK",serif', label: '楷書' }, ds: { fam: '"PDFSign DS","PDFSign WK",cursive', label: '英文草寫' } };
-const INK = '#1c2f73';
+const SIG_STYLES = { cy: { fam: '"PDFSign CY","PDFSign WK",cursive', label: T('手寫體', 'Handwritten') }, wk: { fam: '"PDFSign WK",serif', label: T('楷書', 'Classic') }, ds: { fam: '"PDFSign DS","PDFSign WK",cursive', label: T('英文草寫', 'Cursive') } };
+const INK = '#1c2f73', SIG_DEMO = T('王小明', 'Your Name');
 function sigCanvas(name, style, px = 140) {
   const fam = SIG_STYLES[style].fam, c = document.createElement('canvas'), x = c.getContext('2d'); x.font = `${px}px ${fam}`;
   const m = x.measureText(name), asc = Math.max(m.actualBoundingBoxAscent || px * 0.8, px * 0.5), des = Math.max(m.actualBoundingBoxDescent || px * 0.2, px * 0.12), pad = px * 0.08, left = Math.max(0, m.actualBoundingBoxLeft || 0);
@@ -1859,24 +2093,24 @@ function cyMissing(name) {
 async function openSign() {
   if (!S.signReq || S.signReq.done || $('#modalBg')) return; commitText();
   const fs = S.pages.flatMap(p => p.annots.filter(a => S.signReq.ids.has(a.id))), hasDate = fs.some(f => f.kind === 'date'), today = fmtDate(new Date());
-  const pr = modal({ title: '簽署文件', html: `<div class="sg-f"><label for="sgName">你的姓名</label><input id="sgName" type="text" autocomplete="name" enterkeyhint="done" maxlength="30" placeholder="例如：王小明"></div>
-    <div class="sg-f"><label id="sgStyleL">選一個簽名樣式</label><div class="sg-styles" id="sgStyles" role="radiogroup" aria-labelledby="sgStyleL"><p class="sg-note" style="grid-column:1/-1">簽名字型載入中…</p></div></div>
+  const pr = modal({ title: T('簽署文件', 'Sign Document'), html: `<div class="sg-f"><label for="sgName">${T('你的姓名', 'Your name')}</label><input id="sgName" type="text" autocomplete="name" enterkeyhint="done" maxlength="30" placeholder="${T('例如：王小明', 'e.g., Jane Smith')}"></div>
+    <div class="sg-f"><label id="sgStyleL">${T('選一個簽名樣式', 'Choose a signature style')}</label><div class="sg-styles" id="sgStyles" role="radiogroup" aria-labelledby="sgStyleL"><p class="sg-note" style="grid-column:1/-1">${T('簽名字型載入中…', 'Loading signature fonts…')}</p></div></div>
     <p class="sg-fb" id="sgFb" hidden></p>
-    <div id="sgPadWrap" hidden><canvas class="sg-pad" id="sgPad" width="900" height="300" aria-label="手寫簽名區"></canvas><div class="sg-padrow"><span>用手指在框內寫下簽名</span><button type="button" class="ib outline" id="sgPadClear">清除重寫</button></div></div>
-    <p class="sg-note">會填入：${fieldCount(fs)}${hasDate ? `；日期為今天 ${today}` : ''}。</p>
-    <label class="sg-agree"><input type="checkbox" id="sgAgree"> 我已看過文件內容，同意以電子方式簽署本文件。</label><div class="sg-err" id="sgErr" role="alert"></div>`,
-    actions: [{ label: '取消', value: 0 }, { label: '簽署並下載', value: 1, primary: true }] });
+    <div id="sgPadWrap" hidden><canvas class="sg-pad" id="sgPad" width="900" height="300" aria-label="${T('手寫簽名區', 'Signature drawing area')}"></canvas><div class="sg-padrow"><span>${T('用手指在框內寫下簽名', 'Draw your signature in the box')}</span><button type="button" class="ib outline" id="sgPadClear">${T('清除重寫', 'Clear')}</button></div></div>
+    <p class="sg-note">${T(`會填入：${fieldCount(fs)}${hasDate ? `；日期為今天 ${today}` : ''}。`, `Will fill in: ${fieldCount(fs)}${hasDate ? `. The date will be today, ${today}` : ''}.`)}</p>
+    <label class="sg-agree"><input type="checkbox" id="sgAgree"> ${T('我已看過文件內容，同意以電子方式簽署本文件。', 'I have reviewed this document and agree to sign it electronically.')}</label><div class="sg-err" id="sgErr" role="alert"></div>`,
+    actions: [{ label: T('取消', 'Cancel'), value: 0 }, { label: T('簽署並下載', 'Sign & Download'), value: 1, primary: true }] });
   const root = $('#modalBg'); root.querySelector('.modal').classList.add('sg-m');
   let style = null, padDrawn = false, tmr, seq = 0, miss = [];
   const nameIn = $('#sgName'), box = $('#sgStyles'), fb = $('#sgFb'); nameIn.value = lsGet('pdfdesk.signer', '') || '';
-  const showFb = () => { fb.hidden = !(miss.length && style === 'cy'); fb.textContent = miss.length ? `「${miss.join('')}」沒有手寫體字形，會用楷書顯示。介意的話請改選「楷書」或「自己手寫」。` : ''; };
+  const showFb = () => { fb.hidden = !(miss.length && style === 'cy'); fb.textContent = miss.length ? T(`「${miss.join('')}」沒有手寫體字形，會用楷書顯示。介意的話請改選「楷書」或「自己手寫」。`, `The ${SIG_STYLES.cy.label} style doesn't include "${miss.join('')}", so ${SIG_STYLES.wk.label} is used for ${miss.length > 1 ? 'those characters' : 'that character'}. If you'd rather avoid that, choose "${SIG_STYLES.wk.label}" or "Draw".`) : ''; };
   const cards = () => {
-    if (!box.isConnected) return; const n = nameIn.value.trim() || '王小明', keys = ['cy', 'wk', ...(/[A-Za-z]/.test(n) ? ['ds'] : [])]; miss = cyMissing(n);
-    if (!style || (!keys.includes(style) && style !== 'hand')) style = miss.length ? 'wk' : 'cy';
-    box.innerHTML = keys.map(k => `<button type="button" class="sg-card" role="radio" data-s="${k}" aria-checked="${style === k}"><canvas></canvas><span>${SIG_STYLES[k].label}</span></button>`).join('') + `<button type="button" class="sg-card" role="radio" data-s="hand" aria-checked="${style === 'hand'}"><svg class="ic" viewBox="0 0 24 24" style="width:28px;height:28px;color:#5b6663"><path d="${ICONS.inkpen}"/></svg><span>自己手寫</span></button>`;
+    if (!box.isConnected) return; const n = nameIn.value.trim() || SIG_DEMO, keys = ['cy', 'wk', ...(/[A-Za-z]/.test(n) ? ['ds'] : [])]; miss = cyMissing(n);
+    if (!style || (!keys.includes(style) && style !== 'hand')) style = EN && keys.includes('ds') && !/[^\x00-\x7f]/.test(n) ? 'ds' : miss.length ? 'wk' : 'cy';   // 英文介面、純英文姓名：預設英文草寫
+    box.innerHTML = keys.map(k => `<button type="button" class="sg-card" role="radio" data-s="${k}" aria-checked="${style === k}"><canvas></canvas><span>${SIG_STYLES[k].label}</span></button>`).join('') + `<button type="button" class="sg-card" role="radio" data-s="hand" aria-checked="${style === 'hand'}"><svg class="ic" viewBox="0 0 24 24" style="width:28px;height:28px;color:#5b6663"><path d="${ICONS.inkpen}"/></svg><span>${T('自己手寫', 'Draw')}</span></button>`;
     $$('.sg-card[data-s]', box).forEach(b => { const cv = b.querySelector('canvas'); if (!cv) return; const src = sigCanvas(n, b.dataset.s, 72); cv.width = src.width; cv.height = src.height; cv.getContext('2d').drawImage(src, 0, 0); });
     $('#sgPadWrap').hidden = style !== 'hand'; showFb(); };
-  const refresh = async () => { const k = ++seq; await sigFontsReady(nameIn.value.trim() || '王小明'); if (k === seq) cards(); };
+  const refresh = async () => { const k = ++seq; await sigFontsReady(nameIn.value.trim() || SIG_DEMO); if (k === seq) cards(); };
   nameIn.addEventListener('input', () => { clearTimeout(tmr); tmr = setTimeout(refresh, 250); });
   nameIn.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); nameIn.blur(); } });
   box.addEventListener('click', e => { const b = e.target.closest('.sg-card'); if (!b) return; style = b.dataset.s; $$('.sg-card', box).forEach(x => x.setAttribute('aria-checked', x === b)); $('#sgPadWrap').hidden = style !== 'hand'; showFb(); $('#sgErr').textContent = ''; if (style === 'hand') setTimeout(() => $('#sgPadWrap').scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 30); });
@@ -1887,8 +2121,9 @@ async function openSign() {
   ['pointerup', 'pointercancel'].forEach(t => cv.addEventListener(t, () => down = false));
   $('#sgPadClear').onclick = () => { cx.clearRect(0, 0, cv.width, cv.height); padDrawn = false; };
   root.querySelector('[data-v="1"]').addEventListener('click', e => {
-    const err = !nameIn.value.trim() ? '請輸入你的姓名。' : !style ? '簽名字型還在載入，請稍候再按。' : style === 'hand' && !padDrawn ? '請先在框內寫下簽名，或改選上面的簽名樣式。' : !$('#sgAgree').checked ? '請勾選「我已看過文件內容，同意以電子方式簽署本文件」。' : '';
-    if (err) { e.stopPropagation(); $('#sgErr').textContent = err; const t = err.includes('姓名') ? nameIn : err.includes('勾選') ? $('#sgAgree') : err.includes('框內') ? cv : null; if (t) { t.scrollIntoView({ block: 'center' }); if (t !== nameIn || !matchMedia('(pointer:coarse)').matches) t.focus({ preventScroll: true }); } }
+    // [訊息, 要聚焦的欄位]
+    const err = !nameIn.value.trim() ? [T('請輸入你的姓名。', 'Enter your name.'), nameIn] : !style ? [T('簽名字型還在載入，請稍候再按。', 'Signature fonts are still loading. Please wait a moment and try again.'), null] : style === 'hand' && !padDrawn ? [T('請先在框內寫下簽名，或改選上面的簽名樣式。', 'Draw your signature in the box first, or choose one of the styles above.'), cv] : !$('#sgAgree').checked ? [T('請勾選「我已看過文件內容，同意以電子方式簽署本文件」。', 'Check the box "I have reviewed this document and agree to sign it electronically."'), $('#sgAgree')] : null;
+    if (err) { e.stopPropagation(); $('#sgErr').textContent = err[0]; const t = err[1]; if (t) { t.scrollIntoView({ block: 'center' }); if (t !== nameIn || !matchMedia('(pointer:coarse)').matches) t.focus({ preventScroll: true }); } }
   }, true);
   [nameIn, $('#sgAgree')].forEach(el => el.addEventListener(el === nameIn ? 'input' : 'change', () => $('#sgErr').textContent = ''));
   // 手機鍵盤彈出時，把對話框限制在看得到的範圍內
@@ -1899,12 +2134,12 @@ async function openSign() {
   const r = await pr; clearTimeout(tmr); seq++; if (vv) { vv.removeEventListener('resize', fit); vv.removeEventListener('scroll', fit); }
   if (!r || !r.value) return;
   const name = nameIn.value.trim(); lsSet('pdfdesk.signer', name);
-  busy(true, '產生簽名…'); if (style !== 'hand') await sigFontsReady(name);
-  const sc = style === 'hand' ? trimCanvas(cv) : trimCanvas(sigCanvas(name, style, 160)); if (!sc) { busy(false); return toast('簽名產生失敗，請再試一次。'); }
+  busy(true, T('產生簽名…', 'Creating signature…')); if (style !== 'hand') await sigFontsReady(name);
+  const sc = style === 'hand' ? trimCanvas(cv) : trimCanvas(sigCanvas(name, style, 160)); if (!sc) { busy(false); return toast(T('簽名產生失敗，請再試一次。', "Couldn't create the signature. Please try again.")); }
   await applySignature(name, style, sc);
 }
 async function applySignature(name, style, sc) {
-  busy(true, '簽署中…');
+  busy(true, T('簽署中…', 'Signing…'));
   try {
     const bytes = await canvasBytes(sc), aid = uid(); S.assets.set(aid, { bytes, png: true, url: URL.createObjectURL(new Blob([bytes], { type: 'image/png' })) });
     const now = new Date(), today = fmtDate(now), ratio = sc.width / sc.height;
@@ -1920,44 +2155,72 @@ async function applySignature(name, style, sc) {
     const extra = { info: { PDFDeskSigned: JSON.stringify(sinfo) } };
     if (meta.record) extra.appendPages = [await recordPage(meta, sinfo, sc, now)];
     let out = await buildPdf(S.pages, extra), locked = false;
-    if (meta.lock) { try { busy(true, '鎖定文件…'); const X = await loadX(), d = await X.PDFDocument.load(out, { updateMetadata: false }), pw = [...crypto.getRandomValues(new Uint8Array(18))].map(b => b.toString(16).padStart(2, '0')).join('');
-      d.encrypt({ userPassword: '', ownerPassword: pw, permissions: { printing: 'highResolution', modifying: false, copying: true, annotating: false, fillingForms: false, contentAccessibility: true, documentAssembly: false } }); out = await d.save(); locked = true; } catch (e) { console.error(e); toast('無法鎖定文件（可能是網路問題），已改存未鎖定的版本。'); } }
-    busy(false); const outName = safeName(S.fileName).replace(/-?待簽署$/, '') + '-已簽署.pdf';
+    if (meta.lock) { try { busy(true, T('鎖定文件…', 'Locking document…')); const X = await loadX(), d = await X.PDFDocument.load(out, { updateMetadata: false }), pw = [...crypto.getRandomValues(new Uint8Array(18))].map(b => b.toString(16).padStart(2, '0')).join('');
+      d.encrypt({ userPassword: '', ownerPassword: pw, permissions: { printing: 'highResolution', modifying: false, copying: true, annotating: false, fillingForms: false, contentAccessibility: true, documentAssembly: false } }); out = await d.save(); locked = true; } catch (e) { console.error(e); toast(T('無法鎖定文件（可能是網路問題），已改存未鎖定的版本。', "Couldn't lock the document (possibly a network issue). Saved an unlocked version instead.")); } }
+    busy(false); const outName = safeName(S.fileName).replace(/(?:-?待簽署|-to-sign)$/i, '') + T('-已簽署.pdf', '-signed.pdf');
     S.signReq.done = true; S.signReq.outBytes = out; S.signReq.outName = outName; record(); S.saved = S.undo[S.undo.length - 1];
     S.pages.forEach(renderAnnots); renderSignBar();
     S.signReq.saveOk = await saveBlob(new Blob([out], { type: 'application/pdf' }), outName); renderSignBar();
-  } catch (e) { console.error(e); busy(false); toast('簽署時發生錯誤，請再試一次。'); }
+  } catch (e) { console.error(e); busy(false); toast(T('簽署時發生錯誤，請再試一次。', 'Something went wrong while signing. Please try again.')); }
 }
 async function recordPage(meta, si, sc, now) {
   const W = A4.w, H = A4.h, k = 2.4, c = document.createElement('canvas'); c.width = Math.round(W * k); c.height = Math.round(H * k);
   const x = c.getContext('2d'); x.scale(k, k); x.fillStyle = '#fff'; x.fillRect(0, 0, W, H);
-  await Promise.race([document.fonts.load(`700 20px ${FONTS.sans}`, '電子簽署紀錄文件名稱編號待簽署檔指紋簽署人時間處數方式聲明'), sleep(2500)]).catch(() => {});
-  x.fillStyle = '#0b6b62'; x.fillRect(56, 62, 4, 34); x.fillStyle = '#16201e'; x.font = `700 22px ${FONTS.sans}`; x.fillText('電子簽署紀錄', 70, 88);
-  x.font = `400 10px ${FONTS.sans}`; x.fillStyle = '#56635f'; x.fillText('Electronic Signature Record', 70, 104);
-  const rows = [['文件名稱', meta.title || ''], ['文件編號', meta.id], ['待簽署檔指紋', 'SHA-256 ' + si.pendingHash.slice(0, 32)], ['', si.pendingHash.slice(32)], ['簽署人', si.signer], ['簽署時間', fmtTime(now)], ['簽署內容', fieldCount(meta.fields)], ['簽署方式', si.method === 'hand' ? '手寫簽名' : '輸入姓名產生簽名'], ['聲明', '簽署人已勾選「我已看過文件內容，同意以電子方式簽署本文件」。']];
+  // 紀錄頁用簽署人當下的介面語言產生；第三欄為 1 的列過長時換行
+  const rows = [[T('文件名稱', 'Document'), meta.title || ''], [T('文件編號', 'Document ID'), meta.id], [T('待簽署檔指紋', 'File fingerprint'), 'SHA-256 ' + si.pendingHash.slice(0, 32)], ['', si.pendingHash.slice(32)], [T('簽署人', 'Signer'), si.signer], [T('簽署時間', 'Signed at'), fmtTime(now)], [T('簽署內容', 'Fields signed'), fieldCount(meta.fields)], [T('簽署方式', 'Method'), si.method === 'hand' ? T('手寫簽名', 'Hand-drawn signature') : T('輸入姓名產生簽名', 'Signature generated from a typed name')], [T('聲明', 'Consent'), T('簽署人已勾選「我已看過文件內容，同意以電子方式簽署本文件」。', 'The signer checked "I have reviewed this document and agree to sign it electronically."'), 1]];
+  const notes = EN ? ['This record was generated by PDF Desk on the signer\'s device and has not been verified by a third party.', 'The file fingerprint is the SHA-256 hash of the file for signing, before it was signed. The sender can use it to confirm that the signer used exactly the file they sent.', 'The signing time comes from the clock on the signer\'s device.']
+    : ['本紀錄由「PDF 工作檯」在簽署人的裝置上產生，未經第三方驗證。', '「待簽署檔指紋」可用來比對：簽署人使用的待簽署檔，是否與發送者傳出的檔案完全相同。', '簽署時間取自簽署人裝置的時鐘。'];
+  if (EN) { const t = ['E-Signature Record Signature', ...rows.flat(), ...notes].join(' '); await Promise.race([Promise.all(['700 20px', '400 20px'].map(f => document.fonts.load(`${f} ${FONTS.sans}`, t))), sleep(2500)]).catch(() => {}); }
+  else await Promise.race([document.fonts.load(`700 20px ${FONTS.sans}`, '電子簽署紀錄文件名稱編號待簽署檔指紋簽署人時間處數方式聲明'), sleep(2500)]).catch(() => {});
+  const wrap = (s, mw) => { if (x.measureText(s).width <= mw) return [s]; const out = []; let cur = ''; for (const w of s.split(/(?<=\s)/)) { if (cur && x.measureText(cur + w).width > mw) { out.push(cur.trimEnd()); cur = w; } else cur += w; } if (cur) out.push(cur.trimEnd()); return out; };
+  x.fillStyle = '#0b6b62'; x.fillRect(56, 62, 4, 34); x.fillStyle = '#16201e'; x.font = `700 22px ${FONTS.sans}`; x.fillText(T('電子簽署紀錄', 'E-Signature Record'), 70, 88);
+  if (!EN) { x.font = `400 10px ${FONTS.sans}`; x.fillStyle = '#56635f'; x.fillText('Electronic Signature Record', 70, 104); }
   let y = 140; x.strokeStyle = '#d3dad8'; x.lineWidth = 0.6;
-  for (const [ri, [a, b]] of rows.entries()) { if (a) { x.beginPath(); x.moveTo(56, y - 14); x.lineTo(W - 56, y - 14); x.stroke(); } x.font = `700 10.5px ${FONTS.sans}`; x.fillStyle = '#56635f'; x.fillText(a, 60, y); x.font = `400 10.5px ${FONTS.sans}`; x.fillStyle = '#16201e'; let v = b; const mw = W - 56 - 154; if (x.measureText(v).width > mw) { while (v.length > 1 && x.measureText(v + '…').width > mw) v = v.slice(0, -1); v += '…'; } x.fillText(v, a ? 150 : 150 + x.measureText('SHA-256 ').width, y); y += rows[ri + 1] && !rows[ri + 1][0] ? 15 : a ? 26 : 22; }
+  for (const [ri, [a, b, wr]] of rows.entries()) { if (a) { x.beginPath(); x.moveTo(56, y - 14); x.lineTo(W - 56, y - 14); x.stroke(); } x.font = `700 10.5px ${FONTS.sans}`; x.fillStyle = '#56635f'; x.fillText(a, 60, y); x.font = `400 10.5px ${FONTS.sans}`; x.fillStyle = '#16201e'; let v = b, more = 0; const mw = W - 56 - 154;
+    if (wr) { const ls = wrap(v, mw); ls.forEach((l, i) => x.fillText(l, 150, y + i * 14)); more = (ls.length - 1) * 14; }
+    else { if (x.measureText(v).width > mw) { while (v.length > 1 && x.measureText(v + '…').width > mw) v = v.slice(0, -1); v += '…'; } x.fillText(v, a ? 150 : 150 + x.measureText('SHA-256 ').width, y); }
+    y += (rows[ri + 1] && !rows[ri + 1][0] ? 15 : a ? 26 : 22) + more; }
   x.beginPath(); x.moveTo(56, y - 14); x.lineTo(W - 56, y - 14); x.stroke();
-  const sh = 46, sw = Math.min(200, sh * sc.width / sc.height); x.font = `700 10.5px ${FONTS.sans}`; x.fillStyle = '#56635f'; x.fillText('簽名', 60, y + 8); x.drawImage(sc, 150, y - 10, sw, sw * sc.height / sc.width);
+  const sh = 46, sw = Math.min(200, sh * sc.width / sc.height); x.font = `700 10.5px ${FONTS.sans}`; x.fillStyle = '#56635f'; x.fillText(T('簽名', 'Signature'), 60, y + 8); x.drawImage(sc, 150, y - 10, sw, sw * sc.height / sc.width);
   y += 70; x.font = `400 9px ${FONTS.sans}`; x.fillStyle = '#7a8683';
-  ['本紀錄由「PDF 工作檯」在簽署人的裝置上產生，未經第三方驗證。', '「待簽署檔指紋」可用來比對：簽署人使用的待簽署檔，是否與發送者傳出的檔案完全相同。', '簽署時間取自簽署人裝置的時鐘。'].forEach((l, i) => x.fillText(l, 60, y + i * 15));
+  notes.flatMap(l => wrap(l, W - 116)).forEach((l, i) => x.fillText(l, 60, y + i * 15));
   return { bytes: await canvasBytes(c), w: W, h: H };
 }
 window.__pdfApp = Object.assign(window.__pdfApp || {}, { exportForSigning, openSign, setupSign, applySignature, sigCanvas, trimCanvas });
 
+/* ---------- 切換介面語言 ---------- */
+// 切換後重新載入畫面。桌面版若目前的檔案已存檔，會自動重新開啟；其他情況先提醒（對話框中英並列，兩種使用者都看得懂）
+{
+  const b = $('#btnLang'), to = EN ? 'zh' : 'en';
+  b.querySelector('span').textContent = EN ? '中文' : 'EN'; b.lang = EN ? 'zh-Hant' : 'en';
+  b.title = EN ? '切換成中文介面' : 'Switch to English'; b.setAttribute('aria-label', b.title);
+  b.onclick = async () => {
+    flushNudge(); commitText();
+    const dirty = S.undo.length && S.undo[S.undo.length - 1] !== S.saved, reopen = DESKTOP && S.filePath && !dirty && !S.signReq && !S.signedInfo ? S.filePath : null;
+    if (dirty || (!S.sample && S.pages.length && !reopen)) {
+      const r = await modal({ title: EN ? '切換成中文介面？ Switch to Chinese?' : 'Switch to English? 切換成英文介面？', html: `<p lang="zh-Hant">畫面會重新載入${dirty ? '，<b>目前尚未' + (DESKTOP ? '儲存' : '下載') + '的修改會遺失</b>' : '，目前的檔案需要重新開啟'}。</p><p lang="en">The app will reload${dirty ? ' and <b>unsaved changes will be lost</b>' : '. You will need to open the file again'}.</p>`,
+        actions: [{ label: EN ? 'Cancel 取消' : '取消 Cancel', value: 0 }, { label: EN ? '切換 Switch' : 'Switch 切換', value: 1, primary: true }] });
+      if (!r || !r.value) return;
+    }
+    try { localStorage.setItem('pdfdesk.lang', to); } catch (e) {}
+    if (DESKTOP && DK.setLang) { try { await DK.setLang(to, reopen); } catch (e) {} location.replace(location.pathname + '?lang=' + to + location.hash); }
+    else { const u = new URL(location.href); if (u.searchParams.has('lang')) { u.searchParams.set('lang', to); location.replace(u.href); } else location.reload(); }   // 網址帶 ?lang= 時它優先，要一起改
+  };
+}
+
 /* ---------- 啟動 ---------- */
 (async () => {
   if (window.innerWidth <= 760) document.body.classList.add('side-closed');
-  if (!window.pdfjsLib || !window.PDFLib) { $('#pages').innerHTML = '<p style="padding:40px;color:var(--ink-2)">無法載入 PDF 元件，請確認網路連線後重新整理。</p>'; return; }
-  busy(true, '準備中…');
+  if (!window.pdfjsLib || !window.PDFLib) { $('#pages').innerHTML = `<p style="padding:40px;color:var(--ink-2)">${T('無法載入 PDF 元件，請確認網路連線後重新整理。', "Couldn't load the PDF components. Check your internet connection and reload the page.")}</p>`; return; }
+  busy(true, T('準備中…', 'Getting ready…'));
   let first = null; if (DESKTOP) { try { first = await DK.ready(); } catch (e) {} }
   try { if (!(first && first.data && await openMain(new File([first.data], first.name, { type: typeOf(first.name) }), first.path))) { await makeSample(); S.undo = [snapshot()]; S.saved = S.undo[0]; S.scale = initialScale(); refreshStructure(); syncZoom(); syncHistory(); } }
-  catch (e) { console.error(e); toast('啟動時發生錯誤，請重新整理頁面。'); }
+  catch (e) { console.error(e); toast(T('啟動時發生錯誤，請重新整理頁面。', 'Something went wrong while starting up. Please reload the page.')); }
   busy(false);
   if (DESKTOP) setTimeout(async () => {
     let asked = false; try { asked = localStorage.getItem('pdfdesk.assocAsked') === '1'; localStorage.setItem('pdfdesk.assocAsked', '1'); } catch (e) {}
     if (asked) return; const st = await assocState(); if (!st.supported || st.isDefault) return;
-    const r = await modal({ title: '用 PDF 工作檯開啟 PDF 檔？', html: '<p>設定後，在檔案總管點兩下 PDF 就會用 PDF 工作檯開啟。之後也可以在右上角「設定」裡更改。</p>', actions: [{ label: '以後再說', value: 0 }, { label: '設為預設程式', value: 1, primary: true }] });
+    const r = await modal({ title: T('用 PDF 工作檯開啟 PDF 檔？', 'Open PDF Files with PDF Desk?'), html: T('<p>設定後，在檔案總管點兩下 PDF 就會用 PDF 工作檯開啟。之後也可以在右上角「設定」裡更改。</p>', '<p>After you set this, double-clicking a PDF in File Explorer opens it in PDF Desk. You can change this later in Settings (the gear icon at the top right).</p>'), actions: [{ label: T('以後再說', 'Not Now'), value: 0 }, { label: T('設為預設程式', 'Make Default'), value: 1, primary: true }] });
     if (r && r.value) makeDefault();
   }, 900);
   renderSignBar();
