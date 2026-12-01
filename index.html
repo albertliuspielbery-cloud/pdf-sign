@@ -1,0 +1,1969 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>PDF 文件簽署</title>
+<meta name="robots" content="noindex">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<link href="fonts/sign-fonts.css" rel="stylesheet">
+<style>
+:root{
+  /* 版面：頂列（檔名／模式／存檔）→ 工具列 → 左縮圖＋中央頁面；手機時工具列移到底部 */
+  --bg:#eef1f0; --surface:#ffffff; --surface-2:#f3f6f5; --line:#d3dad8;
+  --ink:#16201e; --ink-2:#56635f; --accent:#0b6b62; --accent-ink:#ffffff; --accent-soft:#d8eeea;
+  --danger:#b3261e; --canvas:#dde2e0;
+  /* 紙張與疊在紙上的顏色不隨深淺色改變（PDF 頁面一律白底） */
+  --paper:#ffffff; --paper-ink:#111111; --mark:#ffe066; --sel:#0b8f83; --sel-soft:rgba(11,107,98,.3); --paper-veil:rgba(255,255,255,.6);
+  --scrim:rgba(10,16,15,.45); --shadow:rgba(0,0,0,.22); --shadow-strong:rgba(0,0,0,.32);
+  --font-body:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;
+  --font-display:"Noto Serif TC","PMingLiU",serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#111514; --surface:#1a201f; --surface-2:#232b29; --line:#3b4945;
+    --ink:#e7eeec; --ink-2:#a3b2ae; --accent:#5cc7b9; --accent-ink:#06211e; --accent-soft:#1c3a36;
+    --danger:#f2867d; --canvas:#0b0e0d;
+    --scrim:rgba(0,0,0,.6); --shadow:rgba(0,0,0,.5); --shadow-strong:rgba(0,0,0,.7); color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#111514; --surface:#1a201f; --surface-2:#232b29; --line:#3b4945;
+  --ink:#e7eeec; --ink-2:#a3b2ae; --accent:#5cc7b9; --accent-ink:#06211e; --accent-soft:#1c3a36;
+  --danger:#f2867d; --canvas:#0b0e0d;
+  --scrim:rgba(0,0,0,.6); --shadow:rgba(0,0,0,.5); --shadow-strong:rgba(0,0,0,.7); color-scheme:dark;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0}
+body{font-family:var(--font-body);font-size:14px;line-height:1.5;background:var(--bg);color:var(--ink);overflow:hidden;-webkit-text-size-adjust:100%}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+[hidden]{display:none!important}
+#app{height:100%;display:flex;flex-direction:column}
+.ic{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+
+/* 頂列 */
+.topbar{display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(--surface);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.doc{display:flex;flex-direction:column;min-width:0;flex:1 1 0}
+#fileName{border:1px solid transparent;background:none;border-radius:6px;padding:2px 6px;margin-left:-6px;font-weight:700;font-size:15px;min-width:0;width:100%;text-overflow:ellipsis}
+#fileName:hover{border-color:var(--line)}
+#fileName:focus{border-color:var(--accent);background:var(--surface-2);outline:none}
+#docMeta{font-size:12px;color:var(--ink-2);font-variant-numeric:tabular-nums;display:flex;gap:6px;align-items:center}
+.tag{font-size:11px;padding:0 6px;border-radius:99px;background:var(--accent-soft);color:var(--accent);font-weight:500}
+.modes{display:flex;background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:3px;gap:2px}
+.modes button{border:0;background:none;border-radius:7px;min-height:32px;padding:0 20px;font-weight:500;color:var(--ink-2);white-space:nowrap}
+.modes button:hover{color:var(--ink)}
+.modes button[aria-selected="true"]{background:var(--accent);color:var(--accent-ink);font-weight:700}
+.actions{display:flex;align-items:center;justify-content:flex-end;gap:4px;flex:1 1 0}
+#btnRedo{margin-right:6px}
+.ib{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:40px;min-width:40px;padding:0 10px;border:0;border-radius:8px;background:none;color:var(--ink);white-space:nowrap}
+.ib:hover{background:var(--surface-2)}
+.ib:disabled{opacity:.35;cursor:default;background:none}
+.ib.primary{background:var(--accent);color:var(--accent-ink);padding:0 14px;font-weight:700}
+.ib.primary:hover{filter:brightness(1.08)}
+.ib.outline{border:1px solid var(--line)}
+#btnSide[aria-expanded="true"]{background:var(--surface-2)}
+
+/* 工具列 */
+.toolbar,.propbar{--bar:var(--surface);display:none;align-items:center;gap:2px;padding:6px 12px;background:var(--bar);border-bottom:1px solid var(--line);overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;flex:none}
+/* 水平捲動提示：左右還有內容時，邊緣出現漸層與箭頭（class 由 JS 依捲動位置切換） */
+.toolbar::before,.toolbar::after,.propbar::before,.propbar::after{position:sticky;z-index:2;flex:none;align-self:stretch;width:34px;display:flex;align-items:center;pointer-events:none;color:var(--ink);font-size:20px;line-height:1;opacity:0;transition:opacity .15s}
+.toolbar::before,.propbar::before{content:"\2039";left:-12px;margin:-6px -34px -6px -12px;padding-left:6px;background:linear-gradient(to right,var(--bar) 55%,transparent)}
+.toolbar::after,.propbar::after{content:"\203A";right:-12px;margin:-6px -12px -6px -34px;padding-right:6px;justify-content:flex-end;background:linear-gradient(to left,var(--bar) 55%,transparent)}
+.more-l::before,.more-r::after{opacity:1}
+.toolbar::-webkit-scrollbar,.propbar::-webkit-scrollbar{display:none}
+body[data-mode="view"] #tbView,body[data-mode="edit"] #tbEdit,body[data-mode="org"] #tbOrg,body[data-mode="edit"] .propbar{display:flex}
+.tb{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:36px;padding:0 10px;border:0;border-radius:8px;background:none;color:var(--ink);font-size:13px;white-space:nowrap;flex:none}
+.tb:hover{background:var(--surface-2)}
+.tb[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent);font-weight:700}
+.tb.danger{color:var(--danger)}
+.tb.toggle{border:1px solid var(--line);height:32px;margin:0 2px}
+.tb.toggle[aria-pressed="true"]{border-color:var(--accent)}
+.tb:disabled{opacity:.35;cursor:default}
+.sep{width:1px;height:22px;background:var(--line);margin:0 6px;flex:none}
+.grow{flex:1}
+.pagebox{display:inline-flex;align-items:center;gap:4px;font-variant-numeric:tabular-nums;color:var(--ink-2);flex:none}
+.pagebox input{width:46px;height:32px;text-align:center;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink)}
+select.sel{height:32px;border:1px solid var(--line);border-radius:6px;background:var(--surface);padding:0 6px;flex:none}
+.propbar{--bar:var(--surface-2);min-height:49px;font-size:13px}
+.propbar .lbl{color:var(--ink-2);margin:0 4px 0 6px;flex:none}
+.hint{color:var(--ink-2);white-space:nowrap}
+.sw{width:30px;height:32px;border:0;border-radius:8px;background:none;padding:0;flex:none;display:inline-grid;place-items:center}
+.sw::before,.chip{content:"";width:22px;height:22px;border-radius:50%;background:var(--c);box-shadow:0 0 0 1px var(--line);flex:none}
+.sw[aria-pressed="true"]::before{box-shadow:0 0 0 2px var(--bar,var(--surface)),0 0 0 4px var(--accent)}
+#colorCustom{width:28px;height:28px;padding:0;border:1px solid var(--line);border-radius:6px;background:none;flex:none;margin-left:4px}
+#btnColor{display:none}
+.palette{display:contents}
+.orgcount{color:var(--ink-2);font-variant-numeric:tabular-nums;white-space:nowrap;margin-left:10px;font-size:13px}
+body.org-none .needsel{opacity:.5}
+
+/* 主區 */
+main{flex:1;min-height:0;display:flex;position:relative}
+#side{width:196px;flex:none;border-right:1px solid var(--line);background:var(--surface);display:flex;flex-direction:column;min-height:0}
+body[data-mode="org"] #side,body.side-closed #side{display:none}
+.sidetabs{display:flex;border-bottom:1px solid var(--line);flex:none}
+.sidetabs button{flex:1;border:0;background:none;min-height:40px;padding:0;color:var(--ink-2);border-bottom:2px solid transparent;font-weight:500}
+.sidetabs button[aria-selected="true"]{color:var(--accent);border-bottom-color:var(--accent);font-weight:700}
+.sidepane{flex:1;overflow:auto;min-height:0;padding:12px}
+#thumbs{display:flex;flex-direction:column;align-items:center;gap:10px}
+.thumb{border:0;background:none;padding:6px;border-radius:8px;display:flex;flex-direction:column;align-items:center;gap:4px;color:var(--ink-2);font-size:12px;font-variant-numeric:tabular-nums}
+.thumb:hover{background:var(--surface-2)}
+.thumb[aria-current="true"]{background:var(--accent-soft);color:var(--accent);font-weight:700}
+.tw{position:relative;background:var(--paper);box-shadow:0 0 0 1px var(--line);overflow:hidden;flex:none}
+.tw canvas{position:absolute;inset:0;width:100%;height:100%}
+#searchBox{display:flex;gap:6px}
+#searchInput{flex:1;min-width:0;height:36px;border:1px solid var(--line);border-radius:8px;padding:0 10px;background:var(--surface)}
+#searchInfo{color:var(--ink-2);font-size:12px;margin:10px 0 6px}
+.hit{display:block;width:100%;text-align:left;border:0;background:none;padding:8px;border-radius:8px;font-size:12.5px;border-bottom:1px solid var(--line)}
+.hit:hover{background:var(--surface-2)}
+.hit b{color:var(--accent);font-variant-numeric:tabular-nums}
+.hit mark{background:var(--mark);color:var(--paper-ink);border-radius:2px}
+#viewer{flex:1;min-width:0;overflow:auto;background:var(--canvas);overscroll-behavior:contain}
+body[data-mode="org"] #viewer{display:none}
+#pages{display:flex;flex-direction:column;align-items:center;gap:16px;padding:20px 16px 72px;width:max-content;min-width:100%}
+.page{position:relative;background:var(--paper);box-shadow:0 1px 4px var(--shadow-strong);flex:none;overflow:hidden}
+.page>canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.layer{position:absolute;left:0;top:0;transform-origin:0 0}
+svg.ann{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+svg.docov{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+body[data-mode="edit"] .page svg.ann{pointer-events:auto}
+body[data-mode="edit"] .annot{cursor:move;touch-action:none}
+[data-h]{cursor:nwse-resize;touch-action:none}
+[data-h="ne"],[data-h="sw"]{cursor:nesw-resize}
+[data-h="p1"],[data-h="p2"]{cursor:crosshair}
+#pages.drawing svg.ann{cursor:crosshair;touch-action:none}
+#pages.drawing .annot{pointer-events:none}
+#pages.texting svg.ann{cursor:text}
+.txed{position:absolute;margin:0;padding:0;border:0;outline:1.5px dashed var(--sel);outline-offset:3px;background:var(--paper-veil);resize:none;overflow:hidden;line-height:1.3;white-space:pre;min-width:1em}
+/* pdf.js 文字層 */
+.textLayer{position:absolute;inset:0;overflow:hidden;line-height:1;text-align:initial;transform-origin:0 0;-webkit-text-size-adjust:none;text-size-adjust:none}
+.textLayer span,.textLayer br{color:transparent;position:absolute;white-space:pre;cursor:text;transform-origin:0% 0%}
+.textLayer ::selection{background:var(--sel-soft)}
+.textLayer[data-main-rotation="90"]{transform:rotate(90deg) translateY(-100%)}
+.textLayer[data-main-rotation="180"]{transform:rotate(180deg) translate(-100%,-100%)}
+.textLayer[data-main-rotation="270"]{transform:rotate(270deg) translateX(-100%)}
+body:not([data-mode="view"]) .textLayer{display:none}
+.fld{cursor:pointer}
+.page.flash{animation:flash 1s}
+@keyframes flash{0%{box-shadow:0 0 0 4px var(--accent)}100%{box-shadow:0 1px 4px var(--shadow-strong)}}
+
+/* 頁面組織 */
+#organizer{flex:1;overflow:auto;background:var(--canvas);display:none;padding:20px 16px 80px}
+body[data-mode="org"] #organizer{display:block}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:16px;max-width:1200px;margin:0 auto}
+.card{position:relative;background:var(--surface);border:2px solid transparent;border-radius:10px;padding:10px 10px 6px;display:flex;flex-direction:column;align-items:center;gap:6px;user-select:none;-webkit-user-select:none;box-shadow:0 1px 2px var(--shadow);cursor:pointer}
+.card:hover{border-color:var(--line)}
+.card[aria-selected="true"]:hover{border-color:var(--accent)}
+.card[aria-selected="true"]{border-color:var(--accent);background:var(--accent-soft)}
+.cthumb{height:170px;display:flex;align-items:center;justify-content:center;width:100%;pointer-events:none}
+.cfoot{display:flex;align-items:center;justify-content:space-between;width:100%;color:var(--ink-2);font-variant-numeric:tabular-nums;font-size:13px}
+.grip{display:inline-flex;padding:6px;margin:-2px;border-radius:6px;cursor:grab;touch-action:none;color:var(--ink-2)}
+.ck{width:22px;height:22px;border-radius:50%;border:1.5px solid var(--line);display:inline-flex;align-items:center;justify-content:center;background:var(--surface)}
+.ck .ic{width:14px;height:14px;stroke-width:2.5;opacity:0}
+.card[aria-selected="true"] .ck{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.card[aria-selected="true"] .ck .ic{opacity:1}
+.card.ins-b::before,.card.ins-a::after{content:"";position:absolute;top:0;bottom:0;width:4px;border-radius:2px;background:var(--accent)}
+.card.ins-b::before{left:-11px}.card.ins-a::after{right:-11px}
+.card.dragging{opacity:.35}
+#ghost{position:fixed;z-index:60;pointer-events:none;background:var(--surface);border:2px solid var(--accent);border-radius:10px;padding:6px 10px;font-weight:700;color:var(--accent);box-shadow:0 8px 24px var(--shadow-strong)}
+
+/* 對話框與提示 */
+#modalBg{position:fixed;inset:0;background:var(--scrim);display:flex;align-items:center;justify-content:center;z-index:80;padding:16px}
+.modal{background:var(--surface);border-radius:14px;width:min(420px,100%);max-height:90%;overflow:auto;padding:20px;border:1px solid var(--line);box-shadow:0 20px 60px var(--shadow-strong)}
+.modal h2{font-family:var(--font-display);font-size:19px;margin:0 0 10px;text-wrap:balance}
+.modal p{margin:0 0 12px;color:var(--ink-2)}
+.field{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:10px 0}
+.field label{color:var(--ink-2);flex:none}
+.field input[type=text],.field input[type=number],.field select{height:36px;border:1px solid var(--line);border-radius:8px;padding:0 10px;background:var(--surface);min-width:0;width:190px}
+.field input[type=checkbox]{width:20px;height:20px;accent-color:var(--accent)}
+.mact{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
+#toast{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);background:var(--ink);color:var(--surface);padding:9px 16px;border-radius:99px;font-size:13px;z-index:90;max-width:90%;text-align:center;box-shadow:0 6px 20px var(--shadow-strong)}
+#drop{position:absolute;inset:0;z-index:50;background:color-mix(in srgb,var(--accent) 18%,transparent);border:3px dashed var(--accent);display:flex;align-items:center;justify-content:center;font-family:var(--font-display);font-size:22px;color:var(--accent);pointer-events:none}
+#busy{position:fixed;inset:0;z-index:95;background:var(--scrim);display:flex;align-items:center;justify-content:center}
+#busy div{background:var(--surface);padding:14px 22px;border-radius:12px;font-weight:500}
+#scrim{display:none}
+
+/* 觸控裝置（含平板）：控制項至少 40px 高 */
+@media (pointer:coarse){
+  .tb,.tb.toggle{height:40px}
+  select.sel,.pagebox input{height:40px}
+  .sw{width:40px;height:40px}
+  .sw::before{width:26px;height:26px}
+  #colorCustom{width:36px;height:36px}
+  .modes button{min-height:36px}
+  .sidetabs button{min-height:44px}
+  .grip{padding:10px;margin:-6px}
+  .field input[type=text],.field input[type=number],.field select{height:40px}
+  .field input[type=checkbox]{width:24px;height:24px}
+}
+@media (max-width:760px){
+  .topbar{padding:4px 8px;gap:4px}
+  #fileName{font-size:14px;padding:0 6px;line-height:1.4}
+  #docMeta{font-size:11px;line-height:1.4}
+  .actions{flex:none;gap:0}
+  #btnRedo{margin-right:2px}
+  #btnSave{margin-left:6px}
+  .ib{padding:0 8px}
+  .modes{order:5;width:100%;padding:2px}
+  .modes button{flex:1;padding:0;min-height:40px}
+  .ib .t{display:none}
+  .ib.primary{padding:0 12px}
+  .toolbar{order:10;border-bottom:0;border-top:1px solid var(--line);padding:3px 8px calc(3px + env(safe-area-inset-bottom));gap:0}
+  .propbar{order:9;border-bottom:0;border-top:1px solid var(--line);padding:3px 8px;min-height:51px}
+  .toolbar::before,.propbar::before{left:-8px;margin:-3px -34px -3px -8px}
+  .toolbar::after,.propbar::after{right:-8px;margin:-3px -8px -3px -34px}
+  .tb{flex-direction:column;gap:1px;height:48px;min-width:52px;padding:0 5px;font-size:11px}
+  .propbar .tb{height:44px;min-width:46px}
+  .propbar .tb.toggle{height:40px;font-size:13px;padding:0 10px}
+  #tbView .tb{min-width:42px;padding:0 4px}
+  #tbView .sep{display:none}
+  .pagebox{margin:0 2px}
+  .pagebox input{width:40px}
+  .sep{height:28px;margin:0 4px}
+  .propbar .lbl{display:none}
+  .hint{white-space:normal;font-size:12px;line-height:1.35;padding:0 4px}
+  /* 顏色收成一顆按鈕，點開後色票浮在工具列上方 */
+  #btnColor{display:inline-flex}
+  .palette{display:none}
+  body.pal-open .palette{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:0;position:fixed;left:8px;right:8px;z-index:40;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:4px;box-shadow:0 8px 24px var(--shadow-strong)}
+  #btnColor[aria-expanded="true"]{background:var(--accent-soft);color:var(--accent)}
+  #fontSel{margin-left:4px}
+  #side{position:absolute;left:0;top:0;bottom:0;z-index:30;width:min(78%,280px);box-shadow:8px 0 30px var(--shadow-strong)}
+  body:not(.side-closed):not([data-mode="org"]) #scrim{display:block;position:absolute;inset:0;z-index:25;background:var(--scrim)}
+  #pages{padding:10px 8px 40px;gap:10px}
+  #grid{grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:12px}
+  .cthumb{height:120px}
+  .card{padding:8px 6px 4px}
+  #organizer{padding:12px 12px 84px}
+  /* 已選頁數浮在底部工具列上方，不必捲到工具列最右邊才看得到 */
+  .orgcount{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(66px + env(safe-area-inset-bottom));z-index:20;margin:0;padding:5px 14px;border-radius:99px;background:var(--surface);border:1px solid var(--line);box-shadow:0 4px 14px var(--shadow);font-size:12px;max-width:calc(100% - 24px);overflow:hidden;text-overflow:ellipsis}
+  body:not(.org-none) .orgcount{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:700}
+  #toast{bottom:136px}
+  .modal{padding:18px 16px}
+  .mact .ib{flex:1}
+}
+@media (max-width:480px){ #zoomSel{display:none} }
+/* 手機橫向：高度很小，壓縮上方各列 */
+@media (min-width:761px) and (max-height:480px){
+  .topbar{padding:3px 12px}
+  .toolbar,.propbar{padding:2px 12px}
+  .toolbar::before,.propbar::before{margin-top:-2px;margin-bottom:-2px}
+  .toolbar::after,.propbar::after{margin-top:-2px;margin-bottom:-2px}
+  .propbar{min-height:44px}
+  #docMeta{display:none}
+}
+ /* 列印預覽 */
+#pp{position:fixed;inset:0;z-index:85;display:flex;background:var(--canvas)}
+#pp:focus{outline:none}
+.pp-set{width:320px;flex:none;background:var(--surface);border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+.pp-scroll{flex:1;overflow:auto;padding:18px 18px 8px}
+#pp h2{font-family:var(--font-display);font-size:20px;margin:0 0 14px}
+.pp-f{display:flex;flex-direction:column;gap:6px;margin:0 0 14px;border:0;padding:0;min-width:0}
+.pp-f>label,.pp-l,.pp-f legend{font-size:12.5px;color:var(--ink-2);font-weight:500;padding:0}
+.pp-f select,.pp-f input[type=text],.pp-f input[type=number]{height:36px;border:1px solid var(--line);border-radius:8px;padding:0 10px;background:var(--surface);color:var(--ink);min-width:0}
+.pp-f select{width:100%}
+.pp-row{display:flex;align-items:center;gap:10px}
+#ppCopies{width:76px}#ppPct{width:76px}
+.pp-ck,.pp-r{display:flex;align-items:center;gap:8px;font-size:13.5px;color:var(--ink);cursor:pointer;min-height:30px}
+.pp-ck input,.pp-r input{width:17px;height:17px;accent-color:var(--accent);margin:0}
+.pp-n{color:var(--ink-2);font-variant-numeric:tabular-nums}
+#ppCustom{margin:2px 0 0 25px}
+.pp-err{color:var(--danger);font-size:12.5px;min-height:0;margin-left:25px}
+.pp-err:empty{display:none}
+#ppPErr{margin-left:0}
+.pp-r .pp-n{margin-left:-6px}
+.seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{flex:1;height:34px;border:0;background:var(--surface);color:var(--ink-2);font-size:13px}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-checked="true"]{background:var(--accent-soft);color:var(--accent);font-weight:700}
+.pp-note{font-size:12px;color:var(--ink-2);margin:4px 0 0;line-height:1.55}
+.pp-foot{border-top:1px solid var(--line);padding:12px 18px;display:flex;flex-direction:column;gap:10px;background:var(--surface)}
+.pp-btns{display:flex;gap:8px;justify-content:flex-end}
+.pp-btns .ib{min-width:84px;justify-content:center}
+.pp-link{border:0;background:none;color:var(--accent);padding:0;font-size:13px;text-align:left;text-decoration:underline;text-underline-offset:3px;width:max-content}
+.pp-link:disabled{color:var(--ink-2);text-decoration:none;cursor:default}
+.pp-view{flex:1;min-width:0;display:flex;flex-direction:column;min-height:0}
+.pp-bar{flex:none;padding:10px 20px;color:var(--ink-2);font-size:13px;font-variant-numeric:tabular-nums;border-bottom:1px solid var(--line);background:var(--surface-2)}
+#ppSheets{flex:1;overflow:auto;display:flex;flex-direction:column;align-items:center;gap:22px;padding:24px 16px 40px}
+.pp-sheet{display:flex;flex-direction:column;align-items:center;gap:6px;flex:none}
+.pp-paper{background:var(--paper);box-shadow:0 1px 5px var(--shadow-strong);position:relative}
+.pp-paper canvas{position:absolute;inset:0;width:100%;height:100%}
+.pp-cap{font-size:12px;color:var(--ink-2);font-variant-numeric:tabular-nums}
+.pp-empty{margin:auto;color:var(--ink-2);text-align:center;max-width:280px;line-height:1.6}
+@media (max-width:820px){#pp{flex-direction:column}.pp-set{width:auto;max-height:52%;border-right:0;border-bottom:1px solid var(--line)}}
+/* 設定 */
+.st-sec{border-top:1px solid var(--line);padding:12px 0 4px}
+.st-sec:first-child{border-top:0;padding-top:0}
+.st-sec h3{font-size:14px;margin:0 0 6px}
+.st-sec p{font-size:13px;margin:0 0 10px}
+.st-state{display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:13px}
+.st-state.ok{color:var(--accent)}
+.st-btns{display:flex;flex-wrap:wrap;gap:8px}
+/* 簽署 */
+.seg-sm{flex:none;margin-right:6px}.seg-sm button{flex:none;padding:0 12px;height:32px}
+#pages.fieldtool svg.ann{cursor:crosshair;touch-action:none}#pages.fieldtool .annot{pointer-events:none}
+body:not([data-mode="edit"]) svg.ann .fld-sign{pointer-events:all;cursor:pointer}
+#signBar{display:flex;align-items:center;gap:10px 14px;flex-wrap:wrap;padding:10px 16px;background:var(--accent-soft);color:var(--ink);border-bottom:1px solid var(--line);font-size:14px;flex:none}
+#signBar[hidden]{display:none}
+#signBar .sb-msg{display:flex;align-items:center;gap:8px;flex:1 1 260px;min-width:0}
+#signBar .sb-msg .ic{color:var(--accent)}
+#signBar .sb-sub{color:var(--ink-2);font-size:12.5px}
+#signBar .ib{height:36px}
+#signBar.sb-warn{background:color-mix(in srgb,var(--danger) 10%,var(--surface))}
+#signLanding{position:absolute;inset:0;z-index:20;background:var(--canvas);display:flex;align-items:center;justify-content:center;padding:20px}
+#signLanding[hidden]{display:none}
+.sl-card{background:var(--surface);border-radius:16px;padding:28px 24px;max-width:420px;width:100%;text-align:center;box-shadow:0 6px 24px var(--shadow)}
+.sl-card h2{font-family:var(--font-display);font-size:22px;margin:8px 0 10px}
+.sl-card p{color:var(--ink-2);margin:0 0 18px;line-height:1.65}
+.sl-card .ib{height:46px;padding:0 26px;font-size:16px}
+.sl-card .sl-hint{font-size:12.5px;margin:16px 0 0}
+.sl-ic{width:40px;height:40px;color:var(--accent)}
+body.signonly .modes,body.signonly .toolbar,body.signonly .propbar,body.signonly #side,body.signonly #scrim,body.signonly #btnSide,body.signonly #btnUndo,body.signonly #btnRedo,body.signonly #btnSave,body.signonly #btnSaveOpt,body.signonly #btnPrint,body.signonly #btnSettings{display:none!important}
+body.signonly #fileName{pointer-events:none}
+.sg-f{display:flex;flex-direction:column;gap:6px;margin:0 0 14px}
+.sg-f label{font-size:13px;color:var(--ink-2);font-weight:500}
+.sg-f input{height:42px;border:1px solid var(--line);border-radius:8px;padding:0 12px;font-size:16px;background:var(--surface);color:var(--ink)}
+.sg-styles{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 14px}
+.sg-card{border:1.5px solid var(--line);border-radius:10px;background:#fff;padding:6px;display:flex;flex-direction:column;align-items:center;gap:2px;min-height:86px;justify-content:center}
+.sg-card[aria-checked="true"]{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
+.sg-fb{font-size:12.5px;color:var(--ink-2);margin:-6px 0 12px}
+.sg-card canvas{max-width:100%;height:56px}
+.sg-card span{font-size:11.5px;color:#5b6663}
+.sg-pad{display:block;width:100%;aspect-ratio:3/1;background:#fff;border:1px dashed var(--line);border-radius:8px;touch-action:none;cursor:crosshair}
+.sg-padrow{display:flex;justify-content:space-between;align-items:center;margin:6px 0 12px;font-size:12.5px;color:var(--ink-2)}
+.sg-agree{display:flex;gap:10px;align-items:flex-start;font-size:13.5px;line-height:1.55;margin:4px 0 0;cursor:pointer}
+.sg-agree input{width:20px;height:20px;flex:none;margin:1px 0 0;accent-color:var(--accent)}
+.sg-err{color:var(--danger);font-size:12.5px;min-height:1em;margin:8px 0 0}
+.sg-note{font-size:12.5px;color:var(--ink-2);margin:0 0 12px}
+.sg-url{display:flex;gap:8px;margin:6px 0 2px}.sg-url input{flex:1;min-width:0;height:38px;border:1px solid var(--line);border-radius:8px;padding:0 10px;font-size:12.5px;background:var(--surface-2);color:var(--ink)}
+.modal.sg-m{padding-bottom:0}
+.modal.sg-m .mact{position:sticky;bottom:0;background:var(--surface);margin:12px -20px 0;padding:12px 20px 16px;border-top:1px solid var(--line)}
+@media (max-width:760px){.modal.sg-m .mact{margin:12px -16px 0;padding:12px 16px 14px}}
+body.sl-on #fileName,body.sl-on #docMeta{visibility:hidden}
+.sl-card .sl-hint b{color:var(--ink);font-weight:600}
+#signBar .sb-sub b{color:var(--ink);font-weight:600}
+.sg-steps{margin:0 0 10px;padding-left:20px;color:var(--ink);line-height:1.7;font-size:13.5px}
+@media (prefers-reduced-motion:reduce){.page.flash{animation:none}.toolbar::before,.toolbar::after,.propbar::before,.propbar::after{transition:none}}
+</style>
+</head>
+<body data-mode="view">
+<div id="app">
+  <header class="topbar">
+    <button class="ib" id="btnSide" title="顯示或收起縮圖與搜尋" aria-label="縮圖與搜尋側欄" aria-controls="side" aria-expanded="true"><svg class="ic" data-i="sidebar"></svg></button>
+    <div class="doc">
+      <input id="fileName" aria-label="檔案名稱" value="" spellcheck="false">
+      <div id="docMeta"></div>
+    </div>
+    <nav class="modes" role="tablist" aria-label="工作模式">
+      <button role="tab" data-mode="view" aria-selected="true" title="閱讀、翻頁、縮放、搜尋">瀏覽</button>
+      <button role="tab" data-mode="edit" aria-selected="false" title="加文字、標示、圖形、圖片">編輯</button>
+      <button role="tab" data-mode="org" aria-selected="false" title="排序、旋轉、刪除、合併頁面">頁面</button>
+    </nav>
+    <div class="actions">
+      <button class="ib" id="btnUndo" title="復原 (Ctrl+Z)" aria-label="復原" disabled><svg class="ic" data-i="undo"></svg></button>
+      <button class="ib" id="btnRedo" title="重做 (Ctrl+Y)" aria-label="重做" disabled><svg class="ic" data-i="redo"></svg></button>
+      <button class="ib outline" id="btnOpen" title="開啟檔案 (Ctrl+O)" aria-label="開啟檔案"><svg class="ic" data-i="open"></svg><span class="t">開啟</span></button>
+      <button class="ib outline" id="btnPrint" title="列印 (Ctrl+P)" aria-label="列印" hidden><svg class="ic" data-i="print"></svg><span class="t">列印</span></button>
+      <button class="ib" id="btnSettings" title="設定" aria-label="設定" hidden><svg class="ic" data-i="gear"></svg></button>
+      <button class="ib primary" id="btnSave" title="下載 PDF (Ctrl+S)" aria-label="下載 PDF"><svg class="ic" data-i="download"></svg><span>下載</span></button>
+      <button class="ib outline" id="btnSaveOpt" title="下載選項：壓縮、加上密碼" aria-label="下載選項：壓縮、加上密碼"><svg class="ic" data-i="down"></svg></button>
+    </div>
+  </header>
+
+  <div class="toolbar" id="tbView" role="toolbar" aria-label="瀏覽工具">
+    <button class="tb" id="btnPrev" title="上一頁"><svg class="ic" data-i="up"></svg><span>上一頁</span></button>
+    <span class="pagebox"><input id="pageInput" inputmode="numeric" aria-label="頁碼" value="1"><span id="pageTotal">/ 1</span></span>
+    <button class="tb" id="btnNext" title="下一頁"><svg class="ic" data-i="down"></svg><span>下一頁</span></button>
+    <span class="sep" aria-hidden="true"></span>
+    <button class="tb" id="btnZoomOut" title="縮小"><svg class="ic" data-i="zoomout"></svg><span>縮小</span></button>
+    <select class="sel" id="zoomSel" aria-label="顯示比例"></select>
+    <button class="tb" id="btnZoomIn" title="放大"><svg class="ic" data-i="zoomin"></svg><span>放大</span></button>
+    <span class="sep" aria-hidden="true"></span>
+    <button class="tb" id="btnFitW" title="適合寬度"><svg class="ic" data-i="fitw"></svg><span>適合寬度</span></button>
+    <button class="tb" id="btnFitP" title="整頁顯示"><svg class="ic" data-i="fitp"></svg><span>整頁</span></button>
+    <span class="sep" aria-hidden="true"></span>
+    <button class="tb" id="btnSearch" title="搜尋文字 (Ctrl+F)"><svg class="ic" data-i="search"></svg><span>搜尋</span></button>
+    <button class="tb" id="btnOcr" title="辨識掃描頁或圖片上的文字"><svg class="ic" data-i="ocr"></svg><span>辨識文字</span></button>
+  </div>
+
+  <div class="toolbar" id="tbEdit" role="toolbar" aria-label="編輯工具">
+    <button class="tb" data-tool="select" aria-pressed="true"><svg class="ic" data-i="select"></svg><span>選取</span></button>
+    <span class="sep" aria-hidden="true"></span>
+    <button class="tb" data-tool="retext" title="點頁面上原有的文字直接修改"><svg class="ic" data-i="retext"></svg><span>改文字</span></button>
+    <button class="tb" data-tool="text" title="在空白處新增文字"><svg class="ic" data-i="text"></svg><span>加文字</span></button>
+    <button class="tb" data-tool="highlight"><svg class="ic" data-i="highlight"></svg><span>螢光標示</span></button>
+    <button class="tb" data-tool="pen"><svg class="ic" data-i="pen"></svg><span>畫筆</span></button>
+    <button class="tb" data-tool="rect"><svg class="ic" data-i="rect"></svg><span>矩形</span></button>
+    <button class="tb" data-tool="ellipse"><svg class="ic" data-i="ellipse"></svg><span>橢圓</span></button>
+    <button class="tb" data-tool="line"><svg class="ic" data-i="line"></svg><span>線條</span></button>
+    <button class="tb" data-tool="arrow"><svg class="ic" data-i="arrow"></svg><span>箭頭</span></button>
+    <button class="tb" data-tool="field" title="放置要請對方填寫的簽名、姓名、日期位置"><svg class="ic" data-i="field"></svg><span>簽署欄位</span></button>
+    <button class="tb" data-tool="whiteout" title="用白色蓋住不想顯示的內容"><svg class="ic" data-i="whiteout"></svg><span>塗白遮蓋</span></button>
+    <button class="tb" id="btnImage"><svg class="ic" data-i="image"></svg><span>插入圖片</span></button>
+    <button class="tb" id="btnSign" title="手寫簽名後放到頁面上"><svg class="ic" data-i="sign"></svg><span>簽名</span></button>
+    <button class="tb" data-tool="form" title="填寫 PDF 內建的表單欄位"><svg class="ic" data-i="form"></svg><span>填表單</span></button>
+    <span class="sep" aria-hidden="true"></span>
+    <button class="tb" id="btnZoomOutE" title="縮小畫面"><svg class="ic" data-i="zoomout"></svg><span>縮小</span></button>
+    <button class="tb" id="btnZoomInE" title="放大畫面"><svg class="ic" data-i="zoomin"></svg><span>放大</span></button>
+  </div>
+
+  <div class="propbar" id="props" role="toolbar" aria-label="樣式與物件操作">
+    <span class="hint" id="propHint"></span>
+    <span id="grpColor" style="display:contents"><span class="lbl">顏色</span><button class="tb" id="btnColor" aria-expanded="false" aria-controls="palette"><span class="chip" id="colorChip"></span><span>顏色</span></button><span class="palette" id="palette" role="group" aria-label="顏色"><span id="swatches" style="display:contents"></span><input type="color" id="colorCustom" title="自訂顏色" aria-label="自訂顏色"></span></span>
+    <span id="grpStroke" style="display:contents"><span class="lbl">粗細</span><select class="sel" id="strokeSel" aria-label="線條粗細"><option value="1">細 1</option><option value="2">一般 2</option><option value="4">粗 4</option><option value="6">特粗 6</option><option value="10">最粗 10</option></select></span>
+    <span id="grpFill" style="display:contents"><button class="tb toggle" id="btnFill" aria-pressed="false" title="圖形內部填滿顏色">填滿底色</button></span>
+    <span id="grpText" style="display:contents"><span class="lbl">字級</span><select class="sel" id="sizeSel" aria-label="字級"></select>
+      <select class="sel" id="fontSel" aria-label="字型" style="margin-left:6px"><option value="sans">黑體</option><option value="serif">明體</option></select>
+      <button class="tb toggle" id="btnBold" aria-pressed="false" style="font-weight:700;margin-left:6px">B 粗體</button></span>
+    <span id="grpField" style="display:contents"><span class="lbl">欄位</span><span class="seg seg-sm" id="fieldKind" role="radiogroup" aria-label="欄位類型"><button type="button" role="radio" data-v="sig" aria-checked="true">簽名</button><button type="button" role="radio" data-v="name" aria-checked="false">姓名</button><button type="button" role="radio" data-v="date" aria-checked="false">日期</button></span>
+      <button class="tb" id="btnSendSign" title="匯出給對方簽署的檔案"><svg class="ic" data-i="send"></svg><span>匯出待簽署檔</span></button></span>
+    <span id="grpSel" style="display:contents"><span class="sep" aria-hidden="true"></span>
+      <button class="tb" id="btnRepl" title="換成另一張圖片，位置不變"><svg class="ic" data-i="image"></svg><span>替換圖片</span></button>
+      <button class="tb" id="btnDup" title="複製這個物件"><svg class="ic" data-i="copy"></svg><span>複製</span></button>
+      <button class="tb" id="btnFront" title="移到最上層"><svg class="ic" data-i="layerup"></svg><span>最上層</span></button>
+      <button class="tb" id="btnBack" title="移到最下層"><svg class="ic" data-i="layerdown"></svg><span>最下層</span></button>
+      <button class="tb danger" id="btnDel" title="刪除這個物件 (Delete)"><svg class="ic" data-i="trash"></svg><span>刪除</span></button></span>
+  </div>
+
+  <div class="toolbar" id="tbOrg" role="toolbar" aria-label="頁面組織工具">
+    <button class="tb" id="oAll"><svg class="ic" data-i="selectall"></svg><span>全選</span></button>
+    <span class="sep" aria-hidden="true"></span>
+    <button class="tb needsel" id="oLeft" title="往前移一頁"><svg class="ic" data-i="left"></svg><span>前移</span></button>
+    <button class="tb needsel" id="oRight" title="往後移一頁"><svg class="ic" data-i="right"></svg><span>後移</span></button>
+    <button class="tb needsel" id="oRotL" title="向左轉 90 度"><svg class="ic" data-i="rotl"></svg><span>左轉</span></button>
+    <button class="tb needsel" id="oRotR" title="向右轉 90 度"><svg class="ic" data-i="rotr"></svg><span>右轉</span></button>
+    <button class="tb needsel" id="oDup" title="複製選取的頁面"><svg class="ic" data-i="copy"></svg><span>複製</span></button>
+    <button class="tb danger needsel" id="oDel" title="刪除選取的頁面 (Delete)"><svg class="ic" data-i="trash"></svg><span>刪除</span></button>
+    <span class="sep" aria-hidden="true"></span>
+    <button class="tb" id="oBlank" title="在選取頁面之後插入空白頁"><svg class="ic" data-i="blank"></svg><span>插入空白頁</span></button>
+    <button class="tb" id="oAdd" title="加入其他 PDF 或圖片"><svg class="ic" data-i="plus"></svg><span>加入檔案</span></button>
+    <button class="tb needsel" id="oExtract" title="把選取的頁面另存成新的 PDF"><svg class="ic" data-i="extract"></svg><span>擷取成新檔</span></button>
+    <button class="tb" id="oImg" title="把選取的頁面存成 JPG 圖片；沒選就是全部頁面"><svg class="ic" data-i="image"></svg><span>存成圖片</span></button>
+    <span class="sep" aria-hidden="true"></span>
+    <button class="tb" id="oNum"><svg class="ic" data-i="hash"></svg><span>頁碼</span></button>
+    <button class="tb" id="oWm"><svg class="ic" data-i="drop"></svg><span>浮水印</span></button>
+    <span class="orgcount" id="orgCount" role="status"></span>
+  </div>
+
+  <div id="signBar" hidden role="status"></div>
+  <main>
+    <aside id="side" aria-label="側欄">
+      <div class="sidetabs" role="tablist" aria-label="側欄內容">
+        <button role="tab" data-pane="thumbs" aria-selected="true">縮圖</button>
+        <button role="tab" data-pane="search" aria-selected="false">搜尋</button>
+      </div>
+      <div class="sidepane" id="paneThumbs"><div id="thumbs"></div></div>
+      <div class="sidepane" id="paneSearch" hidden>
+        <form id="searchBox"><input id="searchInput" type="search" placeholder="輸入要找的文字" aria-label="搜尋文字"><button class="ib outline" aria-label="搜尋"><svg class="ic" data-i="search"></svg></button></form>
+        <div id="searchInfo">輸入關鍵字後按搜尋，點結果可跳到該頁。</div>
+        <div id="hits"></div>
+      </div>
+    </aside>
+    <div id="scrim"></div>
+    <section id="viewer" aria-label="文件頁面"><div id="pages"></div></section>
+    <section id="organizer" aria-label="頁面組織"><div id="grid" role="listbox" aria-multiselectable="true" aria-label="所有頁面"></div></section>
+    <div id="signLanding" hidden><div class="sl-card"><svg class="ic sl-ic" data-i="inkpen"></svg><h2>簽署 PDF 文件</h2><p>請選擇對方傳給你、需要簽署的 PDF 檔。檔案只在你的裝置上處理，不會上傳到任何地方。</p><button type="button" class="ib primary" id="slOpen">選擇 PDF 檔</button><p class="sl-hint">用手機的話：先在 LINE 或 Email 把檔案<b>儲存到手機</b>（iPhone 選「儲存到檔案」），再按上面的按鈕選取。<br>如果在 LINE 裡打開這個網頁，按了沒反應或無法下載，請點右上角選單，改用 <b>Safari</b> 或 <b>Chrome</b> 開啟。</p></div></div>
+    <div id="drop" hidden>放開即可開啟檔案</div>
+  </main>
+</div>
+<input type="file" id="fileMain" accept=".pdf,application/pdf,image/png,image/jpeg,image/webp" hidden>
+<input type="file" id="fileAdd" accept=".pdf,application/pdf,image/png,image/jpeg,image/webp" multiple hidden>
+<input type="file" id="fileImg" accept="image/*" hidden>
+<input type="file" id="fileRepl" accept="image/*" hidden>
+<div id="pp" hidden role="dialog" aria-modal="true" aria-labelledby="ppTitle" tabindex="-1">
+  <aside class="pp-set">
+    <div class="pp-scroll">
+      <h2 id="ppTitle">列印</h2>
+      <div class="pp-f"><label for="ppPrinter">印表機</label><select id="ppPrinter"><option>讀取中…</option></select><div class="pp-err" id="ppPErr" role="alert"></div></div>
+      <div class="pp-f"><label for="ppCopies">份數</label><div class="pp-row"><input type="number" id="ppCopies" min="1" max="999" value="1" inputmode="numeric"><label class="pp-ck"><input type="checkbox" id="ppCollate" checked> 逐份列印</label></div></div>
+      <fieldset class="pp-f pp-range"><legend>頁面</legend>
+        <label class="pp-r"><input type="radio" name="ppRange" value="all" checked> 全部<span class="pp-n" id="ppAllN"></span></label>
+        <label class="pp-r"><input type="radio" name="ppRange" value="cur"> 目前這一頁<span class="pp-n" id="ppCurN"></span></label>
+        <label class="pp-r" id="ppSelRow"><input type="radio" name="ppRange" value="sel"> 在「頁面」選取的頁<span class="pp-n" id="ppSelN"></span></label>
+        <label class="pp-r"><input type="radio" name="ppRange" value="custom"> 指定頁碼</label>
+        <input type="text" id="ppCustom" placeholder="例如 1-3, 5, 8" aria-label="指定頁碼" autocomplete="off">
+        <div class="pp-err" id="ppErr" role="alert"></div>
+      </fieldset>
+      <div class="pp-f"><label for="ppPaper">紙張</label><select id="ppPaper"><option value="A4">A4（210 × 297 mm）</option><option value="A3">A3（297 × 420 mm）</option><option value="B4">B4（257 × 364 mm）</option><option value="B5">B5（182 × 257 mm）</option><option value="A5">A5（148 × 210 mm）</option><option value="Letter">Letter（8.5 × 11 in）</option><option value="Legal">Legal（8.5 × 14 in）</option></select></div>
+      <div class="pp-f"><span class="pp-l" id="ppOrientL">方向</span><div class="seg" role="radiogroup" aria-labelledby="ppOrientL" id="ppOrient"><button type="button" role="radio" data-v="auto" aria-checked="true" title="依文件內容自動選直向或橫向">自動</button><button type="button" role="radio" data-v="port" aria-checked="false">直向</button><button type="button" role="radio" data-v="land" aria-checked="false">橫向</button></div></div>
+      <div class="pp-f"><label for="ppScale">大小</label><div class="pp-row"><select id="ppScale"><option value="fit">符合紙張</option><option value="actual">實際大小</option><option value="custom">自訂比例</option></select><span id="ppPctWrap" hidden><input type="number" id="ppPct" min="10" max="400" value="100" aria-label="自訂比例（百分比）"> %</span></div><p class="pp-note" id="ppScaleNote" hidden>每張印 2 頁以上時，會自動縮小到放得下。</p></div>
+      <div class="pp-f"><label for="ppNup">每張紙印</label><select id="ppNup"><option value="1">1 頁</option><option value="2">2 頁</option><option value="4">4 頁</option></select></div>
+      <div class="pp-f"><label for="ppDuplex">雙面</label><select id="ppDuplex"><option value="simplex">單面</option><option value="longEdge">雙面（長邊翻頁）</option><option value="shortEdge">雙面（短邊翻頁）</option></select></div>
+      <div class="pp-f"><span class="pp-l" id="ppColorL">色彩</span><div class="seg" role="radiogroup" aria-labelledby="ppColorL" id="ppColor"><button type="button" role="radio" data-v="color" aria-checked="true">彩色</button><button type="button" role="radio" data-v="bw" aria-checked="false">黑白</button></div></div>
+      <div class="pp-f"><label for="ppQ">品質</label><select id="ppQ"><option value="200">標準</option><option value="300">高畫質（較慢）</option></select></div>
+      <p class="pp-note">雙面與黑白要印表機支援才有效；更多選項可用「系統列印對話框」。</p>
+    </div>
+    <div class="pp-foot">
+      <button type="button" class="pp-link" id="ppSys">改用系統列印對話框…</button>
+      <div class="pp-btns"><button type="button" class="ib outline" id="ppCancel">取消</button><button type="button" class="ib primary" id="ppGo">列印</button></div>
+    </div>
+  </aside>
+  <section class="pp-view" aria-label="預覽">
+    <div class="pp-bar"><span id="ppSum" aria-live="polite"></span></div>
+    <div id="ppSheets"></div>
+  </section>
+</div>
+<div id="toast" hidden role="status"></div>
+<div id="busy" hidden><div id="busyText">處理中…</div></div>
+
+<script>window.PDFDESK_SIGNSITE = true;</script>
+<script src="lib/pdf.min.js"></script>
+<script src="lib/pdf-lib.min.js"></script>
+<script>
+(() => {
+'use strict';
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const uid = () => Math.random().toString(36).slice(2, 10);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const A4 = { w: 595.28, h: 841.89 };
+const LH = 1.3;
+const FONTS = { sans: '"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif', serif: '"Noto Serif TC","PMingLiU","Songti TC",serif' };
+const SWATCHES = ['#111827', '#e03131', '#f08c00', '#ffd43b', '#2f9e44', '#1971c2', '#7048e8', '#ffffff'];
+const SEL = '#0b8f83';
+
+/* ---------- 圖示 ---------- */
+const ICONS = {
+  sidebar: 'M4 5h16v14H4zM9 5v14', undo: 'M8 5 4 9l4 4M4 9h10a5 5 0 0 1 0 10h-4', redo: 'M16 5l4 4-4 4M20 9H10a5 5 0 0 0 0 10h4',
+  open: 'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z', download: 'M12 4v11m0 0-4-4m4 4 4-4M5 19h14',
+  up: 'M6 15l6-6 6 6', down: 'M6 9l6 6 6-6', left: 'M15 6l-6 6 6 6', right: 'M9 6l6 6-6 6',
+  zoomin: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4M8 11h6M11 8v6', zoomout: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4M8 11h6',
+  search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4',
+  fitw: 'M5 12h14M5 12l3-3M5 12l3 3M19 12l-3-3M19 12l-3 3M2 5v14M22 5v14', fitp: 'M6 3h12v18H6zM9 8h6M9 12h6M9 16h4',
+  select: 'M5 3l14 8-6 2-2 6z', retext: 'M3 7V5h10v2M8 5v11M6 16h4M13 20l1-3.5 5.5-5.5 2.5 2.5-5.5 5.5z', text: 'M5 7V4h14v3M12 4v16M9 20h6', highlight: 'M4 21h7M14 4l6 6-9 9H7v-4z', pen: 'M4 20l1-5L16 4l4 4L9 19zM14 6l4 4',
+  rect: 'M4 6h16v12H4z', ellipse: 'M12 5c5 0 9 3 9 7s-4 7-9 7-9-3-9-7 4-7 9-7z', line: 'M5 19 19 5', field: 'M4 7h16v10H4zM7 14h7M15 4l-3 3', send: 'M4 12 20 4l-6 16-3-7z M11 13l9-9', inkpen: 'M4 20c3-1 5-3 6-5l7-9 2 2-8 8c-1 1-3 3-7 4z', gear: 'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM19.4 13a7.6 7.6 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7.4 7.4 0 0 0-1.7-1L15 3.5h-4l-.4 2.5a7.4 7.4 0 0 0-1.7 1l-2.4-1-2 3.4 2 1.6a7.6 7.6 0 0 0 0 2l-2 1.6 2 3.4 2.4-1a7.4 7.4 0 0 0 1.7 1l.4 2.5h4l.4-2.5a7.4 7.4 0 0 0 1.7-1l2.4 1 2-3.4z', print: 'M7 9V4h10v5M7 17H4v-7h16v7h-3M7 14h10v6H7z', ocr: 'M4 8V5h3M17 5h3v3M20 16v3h-3M7 19H4v-3M8 9h8M8 12h8M8 15h5', form: 'M4 5h16v14H4zM7 10h10M7 14h6', sign: 'M3 16c3-6 5-9 6.5-9s.5 7 2.5 7 2-4 4-4 1.500 3 5 3M3 20h18', arrow: 'M5 19 19 5M10 5h9v9',
+  whiteout: 'M9 20h11M5 15l9-9 5 5-9 9H8z', image: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.5 9.5h.01',
+  trash: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13', copy: 'M9 9h11v11H9zM5 15V4h11',
+  layerup: 'M12 4l8 5-8 5-8-5zM4 15l8 5 8-5', layerdown: 'M12 10l8 5-8 5-8-5zM4 9l8-5 8 5',
+  rotl: 'M4 10a8 8 0 1 1 2 7M4 5v5h5', rotr: 'M20 10a8 8 0 1 0-2 7M20 5v5h-5',
+  blank: 'M6 3h9l4 4v14H6zM12 10v6M9 13h6', plus: 'M12 5v14M5 12h14', extract: 'M6 3h12v18H6zM12 8v8m0 0-3-3m3 3 3-3',
+  check: 'M5 12l5 5 9-10', hash: 'M9 4 7 20M17 4l-2 16M4 9h16M3 15h16', drop: 'M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z',
+  selectall: 'M4 4h16v16H4zM8 12l3 3 5-6', grip: 'M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01'
+};
+const icon = n => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"${n === 'grip' ? ' style="stroke-width:2.6"' : ''}><path d="${ICONS[n]}"/></svg>`;
+$$('svg[data-i]').forEach(s => { s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); s.innerHTML = `<path d="${ICONS[s.dataset.i]}"/>`; });
+
+/* ---------- 狀態 ---------- */
+const S = {
+  sources: new Map(), assets: new Map(), pages: [],
+  doc: { num: { on: false, pos: 'bc', fmt: 'n', start: 1, size: 10 }, wm: { on: false, text: '', size: 54, op: 0.15, angle: 45, color: '#6b7280' } },
+  scale: 1, fit: 'w', mode: 'view', tool: 'select', sel: null, editing: null,
+  style: { draw: { color: '#e03131', stroke: 2 }, text: { color: '#111827', size: 14, bold: false, font: 'sans' }, hl: { color: '#ffd43b' }, fill: false },
+  hits: new Map(), undo: [], redo: [], fileName: '', filePath: null, sample: false, orgSel: new Set(), cur: 0
+};
+const DK = window.pdfdesk || null, DESKTOP = !!(window.PDFDESK_DESKTOP && DK), SAVEW = DESKTOP ? '儲存' : '下載';
+const viewer = $('#viewer'), pagesEl = $('#pages'), grid = $('#grid'), thumbsEl = $('#thumbs');
+const pageById = id => S.pages.find(p => p.id === id);
+const info = p => S.sources.get(p.src).infos[p.idx];
+const dispSize = p => { const i = info(p); return p.rot % 180 ? { w: i.H, h: i.W } : { w: i.W, h: i.H }; };
+const pageEls = new Map(), pageEl = id => pageEls.get(id);
+
+/* ---------- 提示、對話框 ---------- */
+let toastT;
+function toast(msg, ms = 2800) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, ms); }
+function busy(on, text) { $('#busyText').textContent = text || '處理中…'; $('#busy').hidden = !on; }
+function modal({ title, html, actions }) {
+  return new Promise(res => {
+    const bg = document.createElement('div'); bg.id = 'modalBg';
+    bg.innerHTML = `<div class="modal" role="dialog" aria-modal="true" aria-label="${esc(title)}"><h2>${esc(title)}</h2><div class="mbody">${html}</div><div class="mact">${actions.map((a, i) => `<button class="ib ${a.primary ? 'primary' : 'outline'}" data-v="${i}">${esc(a.label)}</button>`).join('')}</div></div>`;
+    const opener = document.activeElement;
+    const done = v => { bg.remove(); if (opener && opener.isConnected) opener.focus({ preventScroll: true }); res(v); };
+    bg.addEventListener('click', e => { if (e.target === bg) done(null); const b = e.target.closest('[data-v]'); if (b) done({ value: actions[+b.dataset.v].value, root: bg }); });
+    bg.addEventListener('keydown', e => { if (e.key === 'Escape') return done(null);
+      if (e.key === 'Tab') { const f = $$('input,select,button', bg), a = f[0], z = f[f.length - 1]; if (e.shiftKey && document.activeElement === a) { e.preventDefault(); z.focus(); } else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus(); } } });
+    document.body.append(bg);
+    (bg.querySelector('input,select') || bg.querySelector('.primary') || bg.querySelector('button')).focus();
+  });
+}
+
+/* ---------- 矩陣 ---------- */
+const mInv = m => { const d = m[0] * m[3] - m[1] * m[2]; return [m[3] / d, -m[1] / d, -m[2] / d, m[0] / d, (m[2] * m[5] - m[3] * m[4]) / d, (m[1] * m[4] - m[0] * m[5]) / d]; };
+const mMul = (a, b) => [a[0] * b[0] + a[2] * b[1], a[1] * b[0] + a[3] * b[1], a[0] * b[2] + a[2] * b[3], a[1] * b[2] + a[3] * b[3], a[0] * b[4] + a[2] * b[5] + a[4], a[1] * b[4] + a[3] * b[5] + a[5]];
+const spaceMatrix = (T, h) => mMul(mInv(T), [1, 0, 0, -1, 0, h]);
+
+/* ---------- 文字量測與點陣化 ---------- */
+const hid = document.createElement('div'); hid.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden;visibility:hidden'; hid.setAttribute('aria-hidden', 'true'); document.body.append(hid);
+const mcv = document.createElement('canvas'); hid.append(mcv); const mctx = mcv.getContext('2d');
+const fontCss = (a, size = a.size) => `${a.bold ? 700 : 400} ${size}px ${FONTS[a.font || 'sans']}`;
+function measure(a) { mctx.font = fontCss(a); const lines = (a.text || ' ').split('\n'); return { lines, w: Math.max(a.size * 0.5, ...lines.map(l => mctx.measureText(l).width)), h: lines.length * a.size * LH }; }
+const baseY = (i, size) => i * size * LH + size * LH / 2 + size * 0.35;
+async function ensureFont(a) { try { await Promise.race([document.fonts.load(fontCss(a, 20), a.text || 'A'), sleep(2500)]); } catch (e) {} }
+const canvasBytes = (c, type = 'image/png', q) => new Promise(r => c.toBlob(async b => r(new Uint8Array(await b.arrayBuffer())), type, q));
+async function rasterText(a) {
+  await ensureFont(a); const m = measure(a); const k = Math.min(4, 4000 / m.w, 4000 / m.h);
+  const c = document.createElement('canvas'); hid.append(c); c.width = Math.ceil(m.w * k); c.height = Math.ceil(m.h * k);
+  const x = c.getContext('2d'); x.scale(k, k); x.font = fontCss(a); x.fillStyle = a.color; x.textBaseline = 'alphabetic';
+  m.lines.forEach((l, i) => x.fillText(l, 0, baseY(i, a.size)));
+  const bytes = await canvasBytes(c); c.remove(); return { bytes, w: m.w, h: m.h };
+}
+
+/* ---------- 載入來源 ---------- */
+let workerReady = null;
+function setupWorker() {
+  return workerReady ||= (async () => {
+    let ok = false; try { ok = (await fetch('pdf.worker.min.js', { method: 'HEAD' })).ok; } catch (e) {}
+    pdfjsLib.GlobalWorkerOptions.workerSrc = ok ? 'pdf.worker.min.js' : 'pdf.worker.min.js';
+  })();
+}
+let resP = null; const loadRes = () => resP || (resP = fetch('pdfres.json').then(r => { if (!r.ok) throw new Error('pdfres'); return r.json(); }).catch(e => { resP = null; throw e; }));
+const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+class CMapF { async fetch({ name }) { const d = (await loadRes()).cmaps[name]; if (!d) throw new Error('缺少字碼對照表 ' + name); return { cMapData: b64(d), compressionType: pdfjsLib.CMapCompressionType.BINARY }; } }
+class FontF { async fetch({ filename }) { const d = (await loadRes()).fonts[filename]; if (!d) throw new Error('缺少字型 ' + filename); return b64(d); } }
+let xlibP = null;
+function loadX() {
+  return xlibP || (xlibP = new Promise((ok, no) => { const keep = window.PDFLib, sc = document.createElement('script'); sc.src = 'lib/pdf-lib-x.min.js';
+    sc.onload = () => { const x = window.PDFLib; window.PDFLib = keep; x && x !== keep ? ok(x) : no(new Error('x')); }; sc.onerror = () => { window.PDFLib = keep; xlibP = null; no(new Error('x')); }; document.head.append(sc); }));
+}
+const pdfOpts = (data, password) => ({ data, password, isEvalSupported: false, cMapPacked: true, CMapReaderFactory: CMapF, StandardFontDataFactory: FontF });
+async function askPassword(name, wrong) {
+  busy(false); const r = await modal({ title: '輸入開啟密碼', html: `<p>「${esc(name)}」有密碼保護。${wrong ? '<b>密碼不正確，請再試一次。</b>' : '輸入密碼後會解除保護再開啟，密碼只在這台裝置上使用。'}</p><div class="field"><label for="pwIn">密碼</label><input type="password" id="pwIn" autocomplete="off"></div>`, actions: [{ label: '取消', value: 0 }, { label: '開啟', value: 1, primary: true }] });
+  if (!r || !r.value) return null; busy(true, '開啟檔案中…'); return r.root.querySelector('#pwIn').value;
+}
+async function loadSource(bytes, name) {
+  await setupWorker(); let doc, pw, wrong = false;
+  for (;;) {
+    try { doc = await pdfjsLib.getDocument(pdfOpts(bytes.slice(), pw)).promise; break; }
+    catch (e) { if (e && e.name === 'PasswordException') { pw = await askPassword(name, wrong); if (pw == null) throw new Error(`已取消開啟「${name}」。`); wrong = true; continue; } throw new Error(`無法讀取「${name}」，請確認它是有效的 PDF。`); }
+  }
+  let signMeta = null, signed = null; try { const c = ((await doc.getMetadata()) || {}).info || {}; const cu = c.Custom || {}; signMeta = typeof cu.PDFDeskSign === 'string' ? cu.PDFDeskSign : null; signed = typeof cu.PDFDeskSigned === 'string' ? cu.PDFDeskSigned : null; } catch (e) {}
+  const orig = bytes;
+  let enc = false, lib = null; try { lib = await PDFLib.PDFDocument.load(bytes, { ignoreEncryption: true, updateMetadata: false }); enc = lib.isEncrypted; } catch (e) { enc = true; }
+  if (enc) {
+    if (pw == null && !signed) { busy(false); const r = await modal({ title: '這份文件設有修改限制', html: `<p>「${esc(name)}」被設定為不可修改。如果你有權修改這份文件，可以解除限制後開啟。</p>`, actions: [{ label: '取消', value: 0 }, { label: '解除限制並開啟', value: 1, primary: true }] }); if (!r || !r.value) { try { doc.destroy(); } catch (e) {} throw new Error(`已取消開啟「${name}」。`); } busy(true, '開啟檔案中…'); }
+    try { doc.destroy(); } catch (e) {}
+    try { const X = await loadX(), e = await X.PDFDocument.load(bytes, { password: pw || '', updateMetadata: false }), o = await X.PDFDocument.create(); (await o.copyPages(e, e.getPageIndices())).forEach(pg => o.addPage(pg)); bytes = await o.save();
+      doc = await pdfjsLib.getDocument(pdfOpts(bytes.slice())).promise; lib = await PDFLib.PDFDocument.load(bytes, { updateMetadata: false }); }
+    catch (e) { console.error(e); throw new Error(`無法解除「${name}」的保護。請確認網路連線，或先用原軟體移除保護。`); }
+  }
+  const infos = [];
+  for (let i = 1; i <= doc.numPages; i++) { const pg = await doc.getPage(i); const vp = pg.getViewport({ scale: 1 }); infos.push({ W: vp.width, H: vp.height, rot0: pg.rotate, T: vp.transform.slice() }); }
+  const id = uid(); S.sources.set(id, { id, name, bytes, doc, infos, texts: [], lib, orig, signMeta, signed }); return id;
+}
+const pagesOf = src => S.sources.get(src).infos.map((_, idx) => ({ id: uid(), src, idx, rot: 0, annots: [] }));
+function loadImage(file) { return new Promise((res, rej) => { const u = URL.createObjectURL(file), im = new Image(); im.onload = () => res(im); im.onerror = () => rej(new Error(`無法讀取圖片「${file.name}」。`)); im.src = u; }); }
+async function imageToJpegOrPng(file, max = 2600) {
+  const im = await loadImage(file); const k = Math.min(1, max / Math.max(im.naturalWidth, im.naturalHeight));
+  const c = document.createElement('canvas'); c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k);
+  c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+  const png = file.type !== 'image/jpeg'; const bytes = await canvasBytes(c, png ? 'image/png' : 'image/jpeg', 0.92);
+  return { bytes, png, w: c.width, h: c.height };
+}
+async function fileToSource(file) {
+  if (file.type.startsWith('image/')) {
+    const im = await imageToJpegOrPng(file); const d = await PDFLib.PDFDocument.create();
+    const e = im.png ? await d.embedPng(im.bytes) : await d.embedJpg(im.bytes);
+    const land = im.w > im.h, pw = land ? A4.h : A4.w, ph = pw * im.h / im.w;
+    d.addPage([pw, ph]).drawImage(e, { x: 0, y: 0, width: pw, height: ph });
+    return loadSource(await d.save(), file.name);
+  }
+  return loadSource(new Uint8Array(await file.arrayBuffer()), file.name);
+}
+async function blankSource(w, h) { const d = await PDFLib.PDFDocument.create(); d.addPage([w, h]); return loadSource(await d.save(), '空白頁'); }
+
+/* ---------- 歷程 ---------- */
+const snapshot = () => JSON.stringify({ pages: S.pages, doc: S.doc });
+const structKey = () => S.pages.map(p => p.id + ':' + p.rot).join(',');
+function record() { S.undo.push(snapshot()); if (S.undo.length > 120) S.undo.shift(); S.redo = []; syncHistory(); refreshThumbSvgs(); }
+function syncHistory() { $('#btnUndo').disabled = S.undo.length < 2; $('#btnRedo').disabled = !S.redo.length; }
+function restore(json) {
+  const before = structKey(); const st = JSON.parse(json); S.pages = st.pages; S.doc = st.doc; S.sel = null; S.orgSel.clear();
+  if (structKey() === before) { S.pages.forEach(renderAnnots); refreshDocOv(); refreshThumbSvgs(); if (S.mode === 'org') buildOrg(); } else refreshStructure();
+  syncProps(); syncHistory();
+}
+function flushNudge() { if (nudgeT) { clearTimeout(nudgeT); nudgeT = 0; record(); } }
+function undo() { flushNudge(); commitText(); if (S.undo.length < 2) return; S.redo.push(S.undo.pop()); restore(S.undo[S.undo.length - 1]); }
+function redo() { flushNudge(); commitText(); if (!S.redo.length) return; const s = S.redo.pop(); S.undo.push(s); restore(s); }
+
+/* ---------- 文件層：頁碼、浮水印（顯示座標） ---------- */
+function numText(n, total) { const v = n + S.doc.num.start; return S.doc.num.fmt === 'nN' ? `${v} / ${total + S.doc.num.start - 1}` : S.doc.num.fmt === 'zh' ? `第 ${v} 頁` : String(v); }
+function numBox(p, n, total) { const d = dispSize(p), c = S.doc.num, a = { text: numText(n, total), size: c.size, font: 'sans', bold: false, color: '#333333' }; const m = measure(a), mg = 26;
+  const x = c.pos[1] === 'l' ? mg : c.pos[1] === 'r' ? d.w - mg - m.w : (d.w - m.w) / 2, y = c.pos[0] === 't' ? mg : d.h - mg - m.h; return { a, x, y, w: m.w, h: m.h }; }
+function wmBox(p) { const d = dispSize(p), c = S.doc.wm, a = { text: c.text, size: c.size, font: 'sans', bold: true, color: c.color }; const m = measure(a); return { a, cx: d.w / 2, cy: d.h / 2, w: m.w, h: m.h }; }
+function textSvg(a, x, y, extra = '') { const m = measure(a); return `<text ${extra} font-family='${FONTS[a.font || 'sans']}' font-size="${a.size}" font-weight="${a.bold ? 700 : 400}" fill="${esc(a.color)}" style="white-space:pre">${m.lines.map((l, i) => `<tspan x="${x}" y="${y + baseY(i, a.size)}">${esc(l) || ' '}</tspan>`).join('')}</text>`; }
+function docOvSvg(p, n, total) {
+  let s = '';
+  if (S.doc.wm.on && S.doc.wm.text) { const b = wmBox(p); s += textSvg(b.a, b.cx - b.w / 2, b.cy - b.h / 2, `opacity="${S.doc.wm.op}" transform="rotate(${-S.doc.wm.angle} ${b.cx} ${b.cy})"`); }
+  if (S.doc.num.on) { const b = numBox(p, n, total); s += textSvg(b.a, b.x, b.y); }
+  return s;
+}
+function refreshDocOv() { S.pages.forEach((p, n) => { const el = pageEl(p.id); if (el) el.querySelector('.docov').innerHTML = docOvSvg(p, n, S.pages.length); }); }
+
+/* ---------- 註記幾何 ---------- */
+const rotv = (u, v, r) => r === 90 ? [-v, u] : r === 180 ? [-u, -v] : r === 270 ? [v, -u] : [u, v];
+const localSize = a => { if (a.type === 'text') { const m = measure(a); return { w: m.w, h: m.h }; } return { w: a.w, h: a.h }; };
+function rbox(a) { const { w, h } = localSize(a), r = a.rot || 0; return r === 90 ? { x: a.x - h, y: a.y, w: h, h: w } : r === 180 ? { x: a.x - w, y: a.y - h, w, h } : r === 270 ? { x: a.x, y: a.y - w, w: h, h: w } : { x: a.x, y: a.y, w, h }; }
+const anchorOf = (b, r) => r === 90 ? { x: b.x + b.w, y: b.y } : r === 180 ? { x: b.x + b.w, y: b.y + b.h } : r === 270 ? { x: b.x, y: b.y + b.h } : { x: b.x, y: b.y };
+const rotAttr = a => a.rot ? ` transform="rotate(${a.rot} ${a.x} ${a.y})"` : '';
+function bbox(a) {
+  if (a.type === 'line' || a.type === 'arrow') return { x: Math.min(a.x1, a.x2), y: Math.min(a.y1, a.y2), w: Math.abs(a.x2 - a.x1), h: Math.abs(a.y2 - a.y1) };
+  if (a.type === 'pen') { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const [x, y] of a.pts) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); } return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }; }
+  if (a.type === 'text' || a.type === 'image') return rbox(a);
+  return { x: a.x, y: a.y, w: a.w, h: a.h };
+}
+function moved(a, dx, dy) {
+  const b = { ...a };
+  if (a.type === 'line' || a.type === 'arrow') { b.x1 += dx; b.x2 += dx; b.y1 += dy; b.y2 += dy; }
+  else if (a.type === 'pen') b.pts = a.pts.map(([x, y]) => [x + dx, y + dy]);
+  else { b.x += dx; b.y += dy; }
+  return b;
+}
+function boxed(a, b0, b1) {
+  const b = { ...a };
+  if (a.type === 'pen') b.pts = a.pts.map(([x, y]) => [b1.x + (b0.w ? (x - b0.x) / b0.w * b1.w : 0), b1.y + (b0.h ? (y - b0.y) / b0.h * b1.h : 0)]);
+  else if (a.type === 'text') { b.size = Math.max(4, a.size * b1.h / b0.h); Object.assign(b, anchorOf(b1, a.rot || 0)); }
+  else if (a.type === 'image') { const sw = (a.rot || 0) % 180; Object.assign(b, anchorOf(b1, a.rot || 0), { w: sw ? b1.h : b1.w, h: sw ? b1.w : b1.h }); }
+  else Object.assign(b, b1);
+  return b;
+}
+const uniform = a => a.type === 'text' || a.type === 'image' || a.type === 'pen';
+function penPath(pts) {
+  if (pts.length < 2) return `M${pts[0][0]} ${pts[0][1]}l0.01 0`;
+  let d = `M${pts[0][0].toFixed(2)} ${pts[0][1].toFixed(2)}`;
+  for (let i = 1; i < pts.length - 1; i++) { const mx = (pts[i][0] + pts[i + 1][0]) / 2, my = (pts[i][1] + pts[i + 1][1]) / 2; d += `Q${pts[i][0].toFixed(2)} ${pts[i][1].toFixed(2)} ${mx.toFixed(2)} ${my.toFixed(2)}`; }
+  const l = pts[pts.length - 1]; return d + `L${l[0].toFixed(2)} ${l[1].toFixed(2)}`;
+}
+function arrowGeo(a) {
+  const ang = Math.atan2(a.y2 - a.y1, a.x2 - a.x1), hs = Math.max(9, a.stroke * 4.5), len = Math.hypot(a.x2 - a.x1, a.y2 - a.y1), back = Math.min(hs * 0.8, len);
+  const p = t => [a.x2 - hs * Math.cos(ang + t), a.y2 - hs * Math.sin(ang + t)];
+  return { ex: a.x2 - back * Math.cos(ang), ey: a.y2 - back * Math.sin(ang), head: [[a.x2, a.y2], p(0.42), p(-0.42)] };
+}
+const FIELD_LABEL = { sig: '簽名', name: '姓名', date: '日期' };
+function fieldSvg(a) {
+  const req = S.signReq && !S.signReq.done && S.signReq.ids.has(a.id), cx = a.x + a.w / 2, cy = a.y + a.h / 2, r = a.rot || 0, vert = r % 180 !== 0;
+  const fs = Math.max(5, Math.min((vert ? a.w : a.h) * 0.42, 12)), label = req ? (a.kind === 'sig' ? '點這裡簽名' : `${FIELD_LABEL[a.kind]}（自動填入）`) : `${FIELD_LABEL[a.kind]}欄位`;
+  return `<g class="annot${req ? ' fld-sign' : ''}" data-aid="${a.id}" data-kind="${a.kind}"><rect x="${a.x}" y="${a.y}" width="${a.w}" height="${a.h}" rx="3" fill="${req ? '#fff1b8' : 'rgba(11,143,131,.10)'}" stroke="${req ? '#c99400' : SEL}" stroke-width="1" stroke-dasharray="4 3" pointer-events="all"/><text x="${cx}" y="${cy}" text-anchor="middle" dominant-baseline="central" font-size="${fs}" font-family='${FONTS.sans}' font-weight="700" fill="${req ? '#7a5600' : SEL}"${r ? ` transform="rotate(${r} ${cx} ${cy})"` : ''} pointer-events="none">${label}</text></g>`;
+}
+function annotSvg(a, scale = 1) {
+  if (a.type === 'field') return fieldSvg(a);
+  const c = esc(a.color || '#000'), hw = Math.max((a.stroke || 1) + 4, 16 / scale); let s = '';
+  if (a.type === 'rect') s = `<rect x="${a.x}" y="${a.y}" width="${a.w}" height="${a.h}" fill="${a.fill ? c : 'none'}" fill-opacity=".22" stroke="${c}" stroke-width="${a.stroke}"/><rect x="${a.x}" y="${a.y}" width="${a.w}" height="${a.h}" fill="none" stroke="transparent" stroke-width="${hw}" pointer-events="stroke"/>`;
+  else if (a.type === 'ellipse') { const e = `cx="${a.x + a.w / 2}" cy="${a.y + a.h / 2}" rx="${a.w / 2}" ry="${a.h / 2}"`; s = `<ellipse ${e} fill="${a.fill ? c : 'none'}" fill-opacity=".22" stroke="${c}" stroke-width="${a.stroke}"/><ellipse ${e} fill="none" stroke="transparent" stroke-width="${hw}" pointer-events="stroke"/>`; }
+  else if (a.type === 'highlight') s = `<rect x="${a.x}" y="${a.y}" width="${a.w}" height="${a.h}" fill="${c}" fill-opacity=".4" style="mix-blend-mode:multiply"/>`;
+  else if (a.type === 'whiteout') s = `<rect x="${a.x}" y="${a.y}" width="${a.w}" height="${a.h}" fill="${esc(a.color || '#ffffff')}"/>`;
+  else if (a.type === 'line') s = `<line x1="${a.x1}" y1="${a.y1}" x2="${a.x2}" y2="${a.y2}" stroke="${c}" stroke-width="${a.stroke}" stroke-linecap="round"/><line x1="${a.x1}" y1="${a.y1}" x2="${a.x2}" y2="${a.y2}" stroke="transparent" stroke-width="${hw}" pointer-events="stroke"/>`;
+  else if (a.type === 'arrow') { const g = arrowGeo(a); s = `<line x1="${a.x1}" y1="${a.y1}" x2="${g.ex}" y2="${g.ey}" stroke="${c}" stroke-width="${a.stroke}" stroke-linecap="round"/><polygon points="${g.head.map(p => p.join(',')).join(' ')}" fill="${c}"/><line x1="${a.x1}" y1="${a.y1}" x2="${a.x2}" y2="${a.y2}" stroke="transparent" stroke-width="${hw}" pointer-events="stroke"/>`; }
+  else if (a.type === 'pen') { const d = penPath(a.pts); s = `<path d="${d}" fill="none" stroke="${c}" stroke-width="${a.stroke}" stroke-linecap="round" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="transparent" stroke-width="${hw}" pointer-events="stroke"/>`; }
+  else if (a.type === 'text') { const bg = a.bg ? `<rect x="${a.bg.x}" y="${a.bg.y}" width="${a.bg.w}" height="${a.bg.h}" fill="${esc(a.bg.color)}" pointer-events="none"/>` : ''; if (S.editing && S.editing.a.id === a.id) return bg; const m = measure(a); s = bg + `<g${rotAttr(a)}>` + textSvg(a, a.x, a.y) + `<rect x="${a.x}" y="${a.y}" width="${m.w}" height="${m.h}" fill="transparent" pointer-events="all"/></g>`; }
+  else if (a.type === 'image') { const as = S.assets.get(a.asset); s = (a.bg ? `<rect x="${a.bg.x}" y="${a.bg.y}" width="${a.bg.w}" height="${a.bg.h}" fill="${esc(a.bg.color)}" pointer-events="none"/>` : '') + `<image href="${as ? as.url : ''}" x="${a.x}" y="${a.y}" width="${a.w}" height="${a.h}" preserveAspectRatio="none"${rotAttr(a)}/>`; }
+  return `<g class="annot" data-aid="${a.id}">${s}</g>`;
+}
+function selSvg(a) {
+  const r = 5.5 / S.scale, hr = 15 / S.scale, sw = 1.5 / S.scale;
+  const h = (n, x, y) => `<g data-h="${n}"><circle cx="${x}" cy="${y}" r="${hr}" fill="transparent" pointer-events="all"/><circle cx="${x}" cy="${y}" r="${r}" fill="#fff" stroke="${SEL}" stroke-width="${sw}"/></g>`;
+  if (a.type === 'line' || a.type === 'arrow') return h('p1', a.x1, a.y1) + h('p2', a.x2, a.y2);
+  const b = bbox(a), pad = 3 / S.scale, x = b.x - pad, y = b.y - pad, w = b.w + pad * 2, hh = b.h + pad * 2;
+  return `<rect x="${x}" y="${y}" width="${w}" height="${hh}" fill="none" stroke="${SEL}" stroke-width="${sw}" stroke-dasharray="${5 / S.scale} ${3 / S.scale}" pointer-events="none"/>` + h('nw', x, y) + h('ne', x + w, y) + h('sw', x, y + hh) + h('se', x + w, y + hh);
+}
+function renderAnnots(p) {
+  const el = pageEl(p.id); if (!el) return;
+  let s = p.annots.map(a => annotSvg(a, S.scale)).join('');
+  const hs = S.hits.get(p.id); if (hs) s = hs.map(h => `<rect x="${h.x}" y="${h.y}" width="${h.w}" height="${h.h}" fill="#ffd43b" fill-opacity=".5" pointer-events="none" style="mix-blend-mode:multiply"/>`).join('') + s;
+  if (S.mode === 'edit' && S.tool === 'form') { const fs = S.sources.get(p.src).fields; if (fs && fs[p.idx]) s += fs[p.idx].map((f, k) => `<rect class="fld" data-f="${k}" x="${f.x}" y="${f.y}" width="${f.w}" height="${f.h}" fill="${SEL}" fill-opacity="${p.annots.some(a => a.fkey === k) ? 0 : 0.14}" stroke="${SEL}" stroke-width="${1 / S.scale}" pointer-events="all"/>`).join(''); }
+  if (S.sel && S.sel.pid === p.id) { const a = p.annots.find(a => a.id === S.sel.aid); if (a) s += selSvg(a); }
+  el.querySelector('svg.ann').innerHTML = s;
+}
+const selAnnot = () => { if (!S.sel) return null; const p = pageById(S.sel.pid); const a = p && p.annots.find(a => a.id === S.sel.aid); return a ? { p, a } : null; };
+function select(pid, aid) { flushNudge(); const old = S.sel; S.sel = pid ? { pid, aid } : null; if (old && (!pid || old.pid !== pid)) { const op = pageById(old.pid); if (op) renderAnnots(op); } if (pid) renderAnnots(pageById(pid)); syncProps(); }
+
+/* ---------- 版面與繪製 ---------- */
+function layerCss(p, s) {
+  const i = info(p), d = dispSize(p), dw = d.w * s, dh = d.h * s;
+  const tf = p.rot === 90 ? `translate(${dw}px,0) rotate(90deg)` : p.rot === 180 ? `translate(${dw}px,${dh}px) rotate(180deg)` : p.rot === 270 ? `translate(0,${dh}px) rotate(270deg)` : 'none';
+  return `width:${i.W * s}px;height:${i.H * s}px;transform:${tf}`;
+}
+const io = new IntersectionObserver(es => { for (const e of es) { e.target._vis = e.isIntersecting; e.isIntersecting ? renderPage(e.target) : freePage(e.target); } }, { root: viewer, rootMargin: '700px 0px' });
+function buildViewer() {
+  io.disconnect(); $$('.page', pagesEl).forEach(freePage); pagesEl.innerHTML = ''; pageEls.clear(); const frag = document.createDocumentFragment();
+  S.pages.forEach(p => {
+    const el = document.createElement('div'); el.className = 'page'; el.dataset.id = p.id;
+    el.innerHTML = '<canvas width="1" height="1"></canvas><div class="textLayer"></div><svg class="docov"></svg><div class="layer"><svg class="ann"></svg></div>';
+    frag.append(el); pageEls.set(p.id, el);
+  });
+  pagesEl.append(frag); layoutPages(); pageEls.forEach(el => io.observe(el));
+}
+function layoutPages(zoomOnly) {
+  S.pages.forEach((p, n) => {
+    const el = pageEl(p.id); if (!el) return; const i = info(p), d = dispSize(p);
+    el.style.width = d.w * S.scale + 'px'; el.style.height = d.h * S.scale + 'px';
+    el.querySelector('.layer').style.cssText = layerCss(p, S.scale);
+    if (zoomOnly) { if (S.sel && S.sel.pid === p.id) renderAnnots(p); return; }
+    el.querySelector('svg.ann').setAttribute('viewBox', `0 0 ${i.W} ${i.H}`);
+    const ov = el.querySelector('.docov'); ov.setAttribute('viewBox', `0 0 ${d.w} ${d.h}`); ov.innerHTML = docOvSvg(p, n, S.pages.length);
+    renderAnnots(p);
+  });
+}
+let rvT;
+function renderVisibleSoon() { clearTimeout(rvT); rvT = setTimeout(() => $$('.page', pagesEl).forEach(el => el._vis && renderPage(el)), 160); }
+async function renderPage(el) {
+  const p = pageById(el.dataset.id); if (!p) return;
+  const key = S.scale.toFixed(4) + '|' + p.rot;
+  if (el._key !== key) {
+    el._key = key; if (el._task) { try { el._task.cancel(); } catch (e) {} }
+    const i = info(p), d = dispSize(p), rot = (i.rot0 + p.rot) % 360;
+    try {
+      const pg = await S.sources.get(p.src).doc.getPage(p.idx + 1);
+      let k = S.scale * Math.min(window.devicePixelRatio || 1, 2.5); if (d.w * d.h * k * k > 14e6) k = Math.sqrt(14e6 / (d.w * d.h));
+      const vp = pg.getViewport({ scale: k, rotation: rot }), c = document.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+      const task = pg.render({ canvasContext: c.getContext('2d', { alpha: false }), viewport: vp }); el._task = task; await task.promise;
+      if (el._key !== key) return; el.querySelector('canvas').replaceWith(c);
+    } catch (e) { if (el._key === key && !(e && e.name === 'RenderingCancelledException')) el._key = null; return; }
+  }
+  if (S.mode === 'view') renderText(el, p, key);
+}
+async function renderText(el, p, key) {
+  if (el._tkey === key) return; el._tkey = key;
+  try {
+    const pg = await S.sources.get(p.src).doc.getPage(p.idx + 1), tc = await pg.getTextContent(); if (el._tkey !== key) return;
+    const tl = el.querySelector('.textLayer'); tl.innerHTML = ''; tl.style.setProperty('--scale-factor', S.scale);
+    pdfjsLib.renderTextLayer({ textContentSource: tc, container: tl, viewport: pg.getViewport({ scale: S.scale, rotation: (info(p).rot0 + p.rot) % 360 }) });
+  } catch (e) { el._tkey = null; }
+}
+function freePage(el) { if (el._task) { try { el._task.cancel(); } catch (e) {} } if (el._key) { const c = el.querySelector('canvas'); c.width = c.height = 1; } el._key = el._tkey = null; const tl = el.querySelector('.textLayer'); if (tl) tl.innerHTML = ''; }
+
+/* ---------- 縮放與導覽 ---------- */
+const ZOOMS = [0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4];
+function syncZoom() {
+  const sel = $('#zoomSel'), pct = Math.round(S.scale * 100);
+  sel.innerHTML = `<option value="cur" selected>${pct}%</option>` + ZOOMS.map(z => `<option value="${z}">${z * 100}%</option>`).join('');
+  $('#btnFitW').setAttribute('aria-pressed', S.fit === 'w'); $('#btnFitP').setAttribute('aria-pressed', S.fit === 'p');
+}
+function setScale(ns, anchor, keepFit) {
+  ns = clamp(ns, 0.2, 6); if (!keepFit) S.fit = null; if (Math.abs(ns - S.scale) < 1e-4) { syncZoom(); return; }
+  commitText(); const r = viewer.getBoundingClientRect(), ax = anchor ? anchor.x - r.left : viewer.clientWidth / 2, ay = anchor ? anchor.y - r.top : 0;
+  const k = ns / S.scale, sx = viewer.scrollLeft + ax, sy = viewer.scrollTop + ay;
+  S.scale = ns; layoutPages(true); viewer.scrollLeft = sx * k - ax; viewer.scrollTop = sy * k - ay; renderVisibleSoon(); syncZoom();
+}
+function fitScale(kind) {
+  const p = S.pages[S.cur] || S.pages[0]; if (!p) return 1; const d = dispSize(p), pad = window.innerWidth <= 760 ? 16 : 40;
+  const w = (viewer.clientWidth - pad) / d.w; return kind === 'p' ? Math.min(w, (viewer.clientHeight - 32) / d.h) : w;
+}
+function applyFit(kind) { S.fit = kind; const cur = S.cur; setScale(fitScale(kind), null, true); syncZoom(); if (kind === 'p') goPage(cur, true); }
+function goPage(n, quiet) { n = clamp(n, 0, S.pages.length - 1); const el = pagesEl.children[n]; if (!el) return; viewer.scrollTop = el.offsetTop - 10; if (!quiet) { el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); } }
+let scrollRaf;
+function trackPage() {
+  cancelAnimationFrame(scrollRaf); scrollRaf = requestAnimationFrame(() => {
+    const mid = viewer.scrollTop + viewer.clientHeight * 0.35; let n = 0; const ch = pagesEl.children;
+    let lo = 0, hi = ch.length - 1; while (lo <= hi) { const m = (lo + hi) >> 1; if (ch[m].offsetTop <= mid) { n = m; lo = m + 1; } else hi = m - 1; }
+    if (n !== S.cur || $('#pageInput').dataset.n !== String(n)) { S.cur = n; const inp = $('#pageInput'); if (document.activeElement !== inp) inp.value = n + 1; inp.dataset.n = n;
+      const old = thumbsEl.querySelector('.thumb[aria-current="true"]'); if (old) old.setAttribute('aria-current', 'false'); const t = thumbsEl.children[n]; if (t) t.setAttribute('aria-current', 'true'); if (t && !$('#paneThumbs').hidden) t.scrollIntoView({ block: 'nearest' }); }
+  });
+}
+viewer.addEventListener('scroll', trackPage, { passive: true });
+
+/* ---------- 縮圖 ---------- */
+const thumbCache = new Map(); let thumbChain = Promise.resolve();
+const tio = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) { tio.unobserve(e.target); drawThumb(e.target); } }, { rootMargin: '300px' });
+function drawThumb(tw) {
+  const p = tw._p, key = `${p.src}:${p.idx}:${p.rot}`, put = src => { const c = tw.querySelector('canvas'); c.width = src.width; c.height = src.height; c.getContext('2d').drawImage(src, 0, 0); };
+  if (thumbCache.has(key)) return put(thumbCache.get(key));
+  thumbChain = thumbChain.then(async () => {
+    if (!tw.isConnected) return; if (thumbCache.has(key)) return put(thumbCache.get(key));
+    try { const pg = await S.sources.get(p.src).doc.getPage(p.idx + 1), d = dispSize(p), vp = pg.getViewport({ scale: 300 / Math.max(d.w, d.h), rotation: (info(p).rot0 + p.rot) % 360 });
+      const c = document.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height); await pg.render({ canvasContext: c.getContext('2d', { alpha: false }), viewport: vp }).promise; thumbCache.set(key, c); if (thumbCache.size > 200) thumbCache.delete(thumbCache.keys().next().value); put(c); } catch (e) {}
+  });
+}
+function thumbNode(p, n, maxW, maxH) {
+  const i = info(p), d = dispSize(p), s = Math.min(maxW / d.w, maxH / d.h), tw = document.createElement('div');
+  tw.className = 'tw'; tw.dataset.id = p.id; tw.style.cssText = `width:${d.w * s}px;height:${d.h * s}px`; tw._p = p;
+  tw.innerHTML = `<canvas width="1" height="1"></canvas><svg class="docov" viewBox="0 0 ${d.w} ${d.h}">${docOvSvg(p, n, S.pages.length)}</svg><div class="layer" style="${layerCss(p, s)}"><svg class="ann" viewBox="0 0 ${i.W} ${i.H}">${p.annots.map(a => annotSvg(a, s)).join('')}</svg></div>`;
+  tio.observe(tw); return tw;
+}
+function buildSide() {
+  thumbsEl.innerHTML = '';
+  S.pages.forEach((p, n) => { const b = document.createElement('button'); b.className = 'thumb'; b.setAttribute('aria-label', `第 ${n + 1} 頁`); b.append(thumbNode(p, n, 132, 190)); const s = document.createElement('span'); s.textContent = n + 1; b.append(s);
+    b.onclick = () => { goPage(n); if (window.innerWidth <= 760) document.body.classList.add('side-closed'); }; thumbsEl.append(b); });
+  $('#pageInput').dataset.n = ''; trackPage();
+}
+function refreshThumbSvgs() {
+  const idx = new Map(S.pages.map((p, n) => [p.id, n])), dk = JSON.stringify(S.doc) + S.pages.length;
+  $$('.tw').forEach(tw => { const n = idx.get(tw.dataset.id); if (n == null) return; const p = S.pages[n], sig = (p.annots.length ? JSON.stringify(p.annots) : '') + '|' + n + dk; if (tw._sig === sig) return; tw._sig = sig;
+    const s = Math.min(1, parseFloat(tw.style.width) / dispSize(p).w); tw.querySelector('svg.ann').innerHTML = p.annots.map(a => annotSvg(a, s)).join(''); tw.querySelector('.docov').innerHTML = docOvSvg(p, n, S.pages.length); });
+}
+function syncMeta() {
+  $('#docMeta').innerHTML = `<span>${S.pages.length} 頁</span>` + (S.sample ? '<span class="tag">範例文件</span>' : '');
+  $('#pageTotal').textContent = '/ ' + S.pages.length;
+}
+function refreshStructure() { S.sel = null; if (S.mode === 'org') { S.stale = true; buildOrg(); } else { S.stale = false; buildViewer(); buildSide(); } syncMeta(); syncProps(); }
+
+/* ---------- 開檔 ---------- */
+async function openMain(file, fpath) {
+  if (S.undo.length && S.undo[S.undo.length - 1] !== S.saved) { const r = await modal({ title: '開啟新檔案？', html: `<p>目前文件的修改尚未${SAVEW}，開啟新檔會捨棄這些修改。</p>`, actions: [{ label: '取消', value: 0 }, { label: '捨棄並開啟', value: 1, primary: true }] }); if (!r || !r.value) return false; }
+  busy(true, '開啟檔案中…');
+  try {
+    const src = await fileToSource(file); commitText();
+    for (const [id, s] of S.sources) if (id !== src) { try { s.doc.destroy(); } catch (e) {} S.sources.delete(id); }
+    S.hits.clear(); $('#hits').innerHTML = ''; thumbCache.clear(); S.assets.forEach(a => { try { URL.revokeObjectURL(a.url); } catch (e) {} }); S.assets.clear(); S.pages = pagesOf(src); S.doc.num.on = false; S.doc.wm.on = false; S.sel = null; S.orgSel.clear(); S.sample = false;
+    S.fileName = file.name.replace(/\.(pdf|png|jpe?g|webp)$/i, ''); $('#fileName').value = S.fileName;
+    S.filePath = DESKTOP && /\.pdf$/i.test(file.name) ? (fpath || DK.pathOf(file) || null) : null; if (DESKTOP) DK.setTitle(S.fileName);
+    S.undo = [snapshot()]; S.saved = S.undo[0]; S.redo = []; syncHistory(); S.cur = 0; S.scale = initialScale(); S.fit = 'w'; refreshStructure(); viewer.scrollTop = 0; syncZoom(); setupSign(); return true;
+  } catch (e) { toast(e.message || '開啟失敗'); return false; } finally { busy(false); }
+}
+function initialScale() { const w = fitScale('w'); return window.innerWidth <= 760 ? w : Math.min(w, 1.4); }
+async function addFiles(files) {
+  if (!files.length) return; busy(true, '加入檔案中…'); let added = 0; const bad = [];
+  try {
+    let at = insertIndex();
+    for (const f of files) { try { const src = await fileToSource(f), ps = pagesOf(src); S.pages.splice(at, 0, ...ps); at += ps.length; added += ps.length; } catch (e) { bad.push(e.message); } }
+    if (added) { record(); refreshStructure(); }
+    toast(bad.length ? (added ? `已加入 ${added} 頁；` : '') + bad[0] + (bad.length > 1 ? `（另有 ${bad.length - 1} 個檔案未加入）` : '') : `已加入 ${added} 頁`);
+  } finally { busy(false); }
+}
+function insertIndex() { let at = -1; S.pages.forEach((p, i) => { if (S.orgSel.has(p.id)) at = i; }); return at < 0 ? S.pages.length : at + 1; }
+
+/* ---------- 範例文件 ---------- */
+async function makeSample() {
+  const pagesTxt = [
+    { t: '歡迎使用 PDF 工作檯', k: '範例文件．第 1 頁', l: ['這份文件是示範用的範例，可以直接拿來試各項功能。', '按右上角「開啟」載入你自己的 PDF 或圖片。', '檔案只在這台裝置的瀏覽器內處理，不會上傳。', '', '瀏覽模式', '．上一頁、下一頁，或直接輸入頁碼跳頁', '．放大、縮小、適合寬度、整頁顯示', '．左側縮圖快速跳頁，搜尋可找出文字所在頁', '．手機可用兩指開合縮放'] },
+    { t: '編輯與排版', k: '範例文件．第 2 頁', l: ['切到「編輯」後，從工具列選一個工具，在頁面上點或拖曳。', '', '．改文字：點原有的文字直接修改（本頁下方有一行可以試）', '．加文字：點一下空白處即可輸入，支援中文', '．螢光標示、畫筆、矩形、橢圓、線條、箭頭', '．塗白遮蓋：蓋掉不想顯示的內容', '．圖片與簽名：可插入印章、照片或手寫簽名；原有的圖也能搬移、替換', '', '用「選取」點物件，可以移動、拉角落縮放、', '改顏色與粗細、調整上下層或刪除。', '每一步都能復原與重做。'] },
+    { t: '頁面組織', k: '範例文件．第 3 頁', l: ['切到「頁面」可以看到所有頁面的縮圖。', '', '．點選頁面後可前移、後移、旋轉、複製、刪除', '．拖曳縮圖直接調整順序', '．插入空白頁，或加入其他 PDF、圖片合併成一份', '．把選取的頁面擷取成新檔，或存成 JPG 圖片', '．整份文件加上頁碼或浮水印', '', '完成後按「下載」，就會輸出一份新的 PDF。'] }
+  ];
+  const all = pagesTxt.map(p => p.t + p.k + p.l.join('')).join('');
+  try { await Promise.race([Promise.all([document.fonts.load(`700 40px ${FONTS.sans}`, all), document.fonts.load(`400 40px ${FONTS.sans}`, all), document.fonts.load(`700 40px ${FONTS.serif}`, all)]), sleep(3000)]); } catch (e) {}
+  const d = await PDFLib.PDFDocument.create();
+  for (const pg of pagesTxt) {
+    const c = document.createElement('canvas'); c.width = 1240; c.height = 1754; const x = c.getContext('2d');
+    x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.fillStyle = '#0b6b62'; x.fillRect(120, 150, 8, 150);
+    x.font = `500 26px ${FONTS.sans}`; x.fillText(pg.k, 156, 182); x.fillStyle = '#16201e'; x.font = `700 72px ${FONTS.serif}`; x.fillText(pg.t, 152, 282);
+    let y = 420; for (const l of pg.l) { const head = l && !l.startsWith('．') && l.length <= 6; x.font = `${head ? 700 : 400} ${head ? 38 : 32}px ${FONTS.sans}`; x.fillStyle = head ? '#0b6b62' : '#2b3634'; x.fillText(l, 152, y); y += l ? 64 : 36; }
+    x.fillStyle = '#8a9794'; x.font = `400 24px ${FONTS.sans}`; x.fillText('PDF 工作檯 範例內容', 152, 1650);
+    if (pg === pagesTxt[1]) { x.fillStyle = '#0b6b62'; x.font = `700 30px ${FONTS.sans}`; x.fillText('試試「改文字」：點下面這一行', 152, 1290); }
+    const img = await d.embedJpg(await canvasBytes(c, 'image/jpeg', 0.9)), page = d.addPage([A4.w, A4.h]); page.drawImage(img, { x: 0, y: 0, width: A4.w, height: A4.h });
+    if (pg === pagesTxt[1]) page.drawText('Meeting: 2026-11-20 14:00, Room 301', { x: 73, y: A4.h - 1350 * A4.h / 1754, size: 16, font: await d.embedFont(PDFLib.StandardFonts.Helvetica), color: PDFLib.rgb(0.1, 0.13, 0.12) });
+  }
+  const src = await loadSource(await d.save(), '範例文件'); S.pages = pagesOf(src);
+  S.pages[0].annots.push({ id: uid(), type: 'highlight', x: 72, y: 196, w: 420, h: 20, color: '#ffd43b' });
+  S.fileName = '範例文件'; S.sample = true; $('#fileName').value = S.fileName;
+}
+
+/* ---------- 模式 ---------- */
+function setMode(m) {
+  commitText(); if (m !== 'edit') select(null); S.mode = m; document.body.dataset.mode = m;
+  $$('.modes button').forEach(b => b.setAttribute('aria-selected', b.dataset.mode === m));
+  if (m === 'org') buildOrg(); else { if (S.stale) { S.stale = false; buildViewer(); buildSide(); } S.orgSel.clear(); requestAnimationFrame(() => { if (S.fit) setScale(fitScale(S.fit), null, true); $$('.page', pagesEl).forEach(el => el._vis && renderPage(el)); }); }
+  $('#btnSide').disabled = m === 'org';
+  setTool(m === 'edit' ? S.tool : 'select', true); syncProps();
+}
+function setTool(t, quiet) {
+  commitText(); S.tool = t; if (t !== 'select') select(null);
+  $$('[data-tool]').forEach(b => b.setAttribute('aria-pressed', b.dataset.tool === t));
+  pagesEl.classList.toggle('drawing', S.mode === 'edit' && t !== 'select' && t !== 'text' && t !== 'retext' && t !== 'form' && t !== 'field'); pagesEl.classList.toggle('fieldtool', S.mode === 'edit' && t === 'field'); const wasForm = pagesEl.dataset.form === '1'; pagesEl.dataset.form = S.mode === 'edit' && t === 'form' ? '1' : '0'; if (S.mode === 'edit' && t === 'form') showFields(); else if (wasForm) S.pages.forEach(renderAnnots); pagesEl.classList.toggle('texting', S.mode === 'edit' && (t === 'text' || t === 'retext')); syncProps();
+}
+
+/* ---------- 屬性列 ---------- */
+const groupOf = t => t === 'text' ? 'text' : t === 'highlight' ? 'hl' : 'draw';
+function syncProps() {
+  const s = selAnnot(), t = s ? s.a.type : S.editing ? 'text' : S.tool, show = (id, on) => $(id).style.display = on ? 'contents' : 'none';
+  const hasColor = !['select', 'image', 'whiteout', 'retext', 'form', 'field'].includes(t), hasStroke = ['pen', 'rect', 'ellipse', 'line', 'arrow'].includes(t);
+  show('#grpColor', hasColor); show('#grpStroke', hasStroke); show('#grpFill', t === 'rect' || t === 'ellipse'); show('#grpText', t === 'text'); show('#grpSel', !!s); show('#grpField', t === 'field'); $$('#fieldKind button').forEach(b => b.setAttribute('aria-checked', b.dataset.v === (s && s.a.type === 'field' ? s.a.kind : S.fieldKind || 'sig'))); $('#btnRepl').style.display = s && s.a.type === 'image' ? '' : 'none';
+  const hint = $('#propHint'); hint.style.display = (!s && (t === 'select' || t === 'whiteout' || t === 'retext' || t === 'form' || t === 'field')) ? '' : 'none';
+  hint.textContent = t === 'field' ? '在頁面上點一下或拖曳，放置要對方填寫的位置；要移動或調整大小請切到「選取」。' : t === 'form' ? '點一下標示出來的欄位就能填寫；勾選框點一下打勾，再點一下取消。' : t === 'retext' ? '點一下頁面上原有的文字就能直接修改。掃描檔或圖片裡的字無法辨識。' : t === 'whiteout' ? '拖曳框出要蓋掉的範圍。只是蓋住畫面，底下的原文字仍留在檔案裡。' : '點一下物件或頁面上原有的圖片，可移動、縮放或刪除；要新增內容，先選一個工具。';
+  const g = S.style[groupOf(t)], color = s ? s.a.color : S.editing ? S.editing.a.color : g.color;
+  $$('.sw').forEach(b => b.setAttribute('aria-pressed', b.dataset.c === color)); if (color && /^#[0-9a-f]{6}$/i.test(color)) $('#colorCustom').value = color;
+  $('#colorChip').style.setProperty('--c', color || 'transparent'); if (!hasColor) closePalette(); syncEdgesSoon();
+  $('#strokeSel').value = String(s && s.a.stroke ? s.a.stroke : S.style.draw.stroke);
+  $('#btnFill').setAttribute('aria-pressed', s ? !!s.a.fill : S.style.fill);
+  const size = Math.round(s && s.a.type === 'text' ? s.a.size : S.style.text.size), ss = $('#sizeSel'); if (![...ss.options].some(o => +o.value === size)) { const o = new Option(size, size); ss.add(o); } ss.value = size;
+  $('#fontSel').value = s && s.a.type === 'text' ? (s.a.font || 'sans') : S.style.text.font; $('#btnBold').setAttribute('aria-pressed', s && s.a.type === 'text' ? !!s.a.bold : S.style.text.bold);
+}
+function applyProp(key, val) {
+  const s = selAnnot(), t = s ? s.a.type : S.tool;
+  if (key === 'fill') S.style.fill = val; else S.style[key === 'stroke' ? 'draw' : ['size', 'bold', 'font'].includes(key) ? 'text' : groupOf(t)][key] = val;
+  if (S.editing) { S.editing.a[key] = val; styleEditor(); }
+  else if (s) { s.a[key] = val; renderAnnots(s.p); record(); }
+  syncProps();
+}
+const SWATCH_NAMES = ['黑', '紅', '橘', '黃', '綠', '藍', '紫', '白'];
+$('#swatches').innerHTML = SWATCHES.map((c, i) => `<button class="sw" data-c="${c}" style="--c:${c}" title="${SWATCH_NAMES[i]}" aria-label="${SWATCH_NAMES[i]}色" aria-pressed="false"></button>`).join('');
+/* 手機：顏色收成一顆按鈕，點開色票浮層 */
+function closePalette() { document.body.classList.remove('pal-open'); $('#btnColor').setAttribute('aria-expanded', 'false'); }
+$('#btnColor').addEventListener('click', () => { const open = !document.body.classList.contains('pal-open'); if (!open) return closePalette();
+  $('#palette').style.bottom = (window.innerHeight - $('#props').getBoundingClientRect().top + 8) + 'px'; document.body.classList.add('pal-open'); $('#btnColor').setAttribute('aria-expanded', 'true'); });
+document.addEventListener('pointerdown', e => { if (document.body.classList.contains('pal-open') && !e.target.closest('#palette,#btnColor')) closePalette(); });
+/* 工具列左右還有內容時顯示提示 */
+const edgeBars = $$('.toolbar,.propbar'); let edgeRaf;
+function syncEdges() { edgeBars.forEach(el => { const max = el.scrollWidth - el.clientWidth; el.classList.toggle('more-l', el.scrollLeft > 6); el.classList.toggle('more-r', max - el.scrollLeft > 6); }); }
+function syncEdgesSoon() { cancelAnimationFrame(edgeRaf); edgeRaf = requestAnimationFrame(syncEdges); }
+edgeBars.forEach(el => el.addEventListener('scroll', syncEdgesSoon, { passive: true }));
+if (window.ResizeObserver) { const ro = new ResizeObserver(syncEdgesSoon); edgeBars.forEach(el => ro.observe(el)); }
+window.addEventListener('resize', closePalette);
+$('#sizeSel').innerHTML = [8, 10, 12, 14, 16, 18, 20, 24, 28, 36, 48, 64].map(v => `<option>${v}</option>`).join('');
+$('#props').addEventListener('pointerdown', e => { if (S.editing && e.target.closest('button')) e.preventDefault(); });
+$('#swatches').addEventListener('click', e => { const b = e.target.closest('.sw'); if (b) { applyProp('color', b.dataset.c); closePalette(); } });
+$('#colorCustom').addEventListener('change', e => { applyProp('color', e.target.value); closePalette(); });
+$('#strokeSel').addEventListener('change', e => (e.target.blur(), applyProp)('stroke', +e.target.value));
+$('#sizeSel').addEventListener('change', e => (e.target.blur(), applyProp)('size', +e.target.value));
+$('#fontSel').addEventListener('change', e => (e.target.blur(), applyProp)('font', e.target.value));
+$('#btnBold').addEventListener('click', e => applyProp('bold', e.currentTarget.getAttribute('aria-pressed') !== 'true'));
+$('#btnFill').addEventListener('click', e => applyProp('fill', e.currentTarget.getAttribute('aria-pressed') !== 'true'));
+$('#btnDel').onclick = deleteSel;
+$('#btnDup').onclick = () => { const s = selAnnot(); if (!s) return; const o = rotv(12, 12, (360 - s.p.rot) % 360), c = moved(JSON.parse(JSON.stringify(s.a)), o[0], o[1]); c.id = uid(); s.p.annots.push(c); record(); select(s.p.id, c.id); };
+$('#btnFront').onclick = () => reorder(true); $('#btnBack').onclick = () => reorder(false);
+function reorder(front) { const s = selAnnot(); if (!s) return; const i = s.p.annots.indexOf(s.a); s.p.annots.splice(i, 1); front ? s.p.annots.push(s.a) : s.p.annots.unshift(s.a); renderAnnots(s.p); record(); }
+function deleteSel() { flushNudge(); const s = selAnnot(); if (!s) return; const bg = s.a.bg; s.p.annots.splice(s.p.annots.indexOf(s.a), 1, ...(bg ? [{ id: uid(), type: 'whiteout', x: bg.x, y: bg.y, w: bg.w, h: bg.h, color: bg.color }] : [])); S.sel = null; renderAnnots(s.p); record(); syncProps(); }
+
+/* ---------- 文字編輯 ---------- */
+function styleEditor() {
+  const ed = S.editing; if (!ed) return; const { a, ta } = ed, m = measure({ ...a, text: ta.value || ' ' });
+  ta.style.cssText = `left:${a.x * S.scale}px;top:${a.y * S.scale}px;width:${(m.w + a.size) * S.scale}px;height:${m.h * S.scale}px;font:${fontCss(a, a.size * S.scale)};line-height:${LH};color:${a.color};transform-origin:0 0;transform:rotate(${a.rot || 0}deg)`;
+}
+function editText(p, a, isNew) {
+  commitText(); const el = pageEl(p.id); if (!el) return; S.sel = null;
+  const ta = document.createElement('textarea'); ta.className = 'txed'; ta.value = a.text; ta.spellcheck = false; ta.setAttribute('aria-label', '輸入文字'); ta.id = 'txed';
+  S.editing = { p, a, ta, isNew, before: JSON.stringify(a) }; renderAnnots(p); el.querySelector('.layer').append(ta); styleEditor();
+  ta.addEventListener('input', styleEditor); ta.addEventListener('blur', () => setTimeout(() => { if (S.editing && S.editing.ta === ta && document.activeElement !== ta) commitText(); }, 0));
+  ta.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); commitText(); } e.stopPropagation(); });
+  ta.focus(); if (a.bg) ta.setSelectionRange(ta.value.length, ta.value.length); else ta.select(); syncProps();
+}
+function commitText() {
+  const ed = S.editing; if (!ed) return; S.editing = null; const { p, a, ta } = ed; a.text = ta.value.replace(/\s+$/, ''); ta.remove();
+  if (a.bg && ed.isNew && JSON.stringify(a) === ed.before) { p.annots.splice(p.annots.indexOf(a), 1); renderAnnots(p); syncProps(); return; }
+  if (!a.text && a.bg) { p.annots.splice(p.annots.indexOf(a), 1, { id: a.id, type: 'whiteout', x: a.bg.x, y: a.bg.y, w: a.bg.w, h: a.bg.h, color: a.bg.color }); renderAnnots(p); record(); syncProps(); toast('已清除這行文字'); return; }
+  if (!a.text) { const i = p.annots.indexOf(a); if (i >= 0) p.annots.splice(i, 1); renderAnnots(p); if (!ed.isNew) record(); syncProps(); return; }
+  if (ed.isNew || JSON.stringify(a) !== ed.before) record(); if (S.mode === 'edit' && S.tool !== 'retext' && S.tool !== 'form') { if (S.tool === 'text') setTool('select', true); select(p.id, a.id); } else { renderAnnots(p); syncProps(); }
+}
+
+/* ---------- 直接修改原有文字 ---------- */
+async function pageItems(p) {
+  const src = S.sources.get(p.src); src.items = src.items || [];
+  if (!src.items[p.idx]) {
+    const pg = await src.doc.getPage(p.idx + 1), tc = await pg.getTextContent(), vp = pg.getViewport({ scale: 1 });
+    src.items[p.idx] = tc.items.filter(i => i.str && i.str.trim()).map(i => {
+      const t = pdfjsLib.Util.transform(vp.transform, i.transform), st = tc.styles[i.fontName] || {}, fam = st.fontFamily || ''; let name = '';
+      try { if (pg.commonObjs.has(i.fontName)) name = pg.commonObjs.get(i.fontName).name || ''; } catch (e) {}
+      return { str: i.str, x: t[4], base: t[5], h: Math.hypot(t[2], t[3]), w: i.width, ang: Math.atan2(t[1], t[0]), serif: (/serif/i.test(fam) && !/sans/i.test(fam)) || /ming|song|serif|times|kai|明|宋|楷/i.test(name) && !/sans/i.test(name), bold: /bold|black|heavy|semibold/i.test(name) };
+    });
+  }
+  return src.items[p.idx];
+}
+function sampleColors(p, r) {
+  const fb = { bg: '#ffffff', fg: '#111111' }, el = pageEl(p.id), c = el && el.querySelector('canvas'); if (!c || c.width < 8) return fb;
+  const i = info(p), k = c.width / dispSize(p).w, P = (x, y) => p.rot === 90 ? [i.H - y, x] : p.rot === 180 ? [i.W - x, i.H - y] : p.rot === 270 ? [y, i.W - x] : [x, y];
+  const a = P(r.x, r.y), b = P(r.x + r.w, r.y + r.h), x = clamp(Math.floor(Math.min(a[0], b[0]) * k), 0, c.width - 1), y = clamp(Math.floor(Math.min(a[1], b[1]) * k), 0, c.height - 1);
+  const w = Math.min(c.width - x, Math.ceil(Math.abs(a[0] - b[0]) * k)), h = Math.min(c.height - y, Math.ceil(Math.abs(a[1] - b[1]) * k)); if (w < 2 || h < 2) return fb;
+  try {
+    const d = c.getContext('2d').getImageData(x, y, w, h).data, step = Math.max(1, Math.floor(w * h / 6000)) * 4, hist = new Map(); let best = null;
+    for (let j = 0; j < d.length; j += step) { const key = (d[j] >> 3) << 10 | (d[j + 1] >> 3) << 5 | (d[j + 2] >> 3); const e = hist.get(key) || { n: 0, c: [d[j], d[j + 1], d[j + 2]] }; e.n++; hist.set(key, e); if (!best || e.n > best.n) best = e; }
+    const bg = best.c; let fg = null, far = 0; for (const e of hist.values()) { const dist = Math.abs(e.c[0] - bg[0]) + Math.abs(e.c[1] - bg[1]) + Math.abs(e.c[2] - bg[2]); if (dist > far) { far = dist; fg = e.c; } }
+    const hx = c => '#' + c.map(v => v.toString(16).padStart(2, '0')).join(''); return { bg: hx(bg), fg: far > 90 ? hx(fg) : fb.fg };
+  } catch (e) { return fb; }
+}
+async function retextAt(p, pt) {
+  if (p.annots.some(a => a.bg && pt.x >= a.bg.x && pt.x <= a.bg.x + a.bg.w && pt.y >= a.bg.y && pt.y <= a.bg.y + a.bg.h)) return toast('這裡已經改過，請直接點改好的內容繼續修改。');
+  let items; try { items = await pageItems(p); } catch (e) { items = []; }
+  const flat = i => Math.abs(i.ang) < 0.03, hit = items.find(i => flat(i) && pt.x >= i.x - 2 && pt.x <= i.x + i.w + 2 && pt.y >= i.base - i.h && pt.y <= i.base + i.h * 0.3);
+  if (!hit) return toast(items.length ? '這裡沒有可修改的文字，請直接點在字上。' : '這一頁沒有可修改的文字（掃描檔或圖片裡的字無法辨識）。');
+  const row = items.filter(i => flat(i) && Math.abs(i.base - hit.base) < hit.h * 0.35 && Math.abs(i.h - hit.h) < hit.h * 0.3).sort((a, b) => a.x - b.x), at = row.indexOf(hit); let lo = at, hi = at;
+  while (lo > 0 && row[lo].x - (row[lo - 1].x + row[lo - 1].w) < hit.h * 1.2) lo--; while (hi < row.length - 1 && row[hi + 1].x - (row[hi].x + row[hi].w) < hit.h * 1.2) hi++;
+  const line = row.slice(lo, hi + 1), cjk = c => /[\u2e80-\u9fff\uff00-\uffef\u3000-\u303f]/.test(c || ''); let text = '';
+  line.forEach((it, n) => { if (n) { const pv = line[n - 1], gap = it.x - (pv.x + pv.w); if (gap > hit.h * 0.22 && !/\s$/.test(text) && !/^\s/.test(it.str) && !(cjk(text.slice(-1)) && cjk(it.str[0]))) text += ' '; } text += it.str; });
+  text = text.normalize('NFKC').replace(/\s+$/, ''); const last = line[line.length - 1], x0 = line[0].x, x1 = last.x + last.w;
+  const bg = { x: x0 - 1, y: hit.base - hit.h * 0.95, w: x1 - x0 + 2, h: hit.h * 1.27 }, col = sampleColors(p, bg); bg.color = col.bg;
+  const a = { id: uid(), type: 'text', x: x0, y: hit.base - hit.h, rot: 0, text, size: Math.round(hit.h * 10) / 10, color: col.fg, bold: hit.bold, font: hit.serif ? 'serif' : 'sans', bg };
+  p.annots.push(a); editText(p, a, true);
+}
+
+/* ---------- 填寫表單欄位 ---------- */
+async function showFields() {
+  let total = 0;
+  for (const src of new Set(S.pages.map(p => S.sources.get(p.src)))) {
+    if (!src.fields) { const fs = [];
+      for (let i = 0; i < src.infos.length; i++) { try { const pg = await src.doc.getPage(i + 1), vp = pg.getViewport({ scale: 1 }), an = await pg.getAnnotations();
+        fs[i] = an.filter(a => a.subtype === 'Widget' && !a.hidden && !a.readOnly && (a.fieldType === 'Tx' || a.fieldType === 'Ch' || (a.fieldType === 'Btn' && (a.checkBox || a.radioButton)))).map(a => { const r = vp.convertToViewportRectangle(a.rect), x = Math.min(r[0], r[2]), y = Math.min(r[1], r[3]); return { x, y, w: Math.abs(r[2] - r[0]), h: Math.abs(r[3] - r[1]), kind: a.fieldType === 'Btn' ? 'check' : 'text', multi: !!a.multiLine, pdf: a.rect.slice() }; }); } catch (e) { fs[i] = []; } }
+      src.fields = fs; }
+    total += src.fields.reduce((n, f) => n + f.length, 0);
+  }
+  if (S.tool !== 'form') return; if (!total) { toast('這份文件沒有可填寫的表單欄位。請改用「加文字」把字直接打在格子上。'); return setTool('select'); }
+  S.pages.forEach(renderAnnots);
+}
+function fillField(p, k) {
+  const f = S.sources.get(p.src).fields[p.idx][k], ex = p.annots.find(a => a.fkey === k); if (!f) return;
+  if (f.kind === 'check') { if (ex) p.annots.splice(p.annots.indexOf(ex), 1); else p.annots.push({ id: uid(), type: 'pen', fkey: k, frect: f.pdf, color: '#111827', stroke: Math.max(1, Math.min(f.w, f.h) * 0.13), pts: [[f.x + f.w * 0.2, f.y + f.h * 0.55], [f.x + f.w * 0.42, f.y + f.h * 0.78], [f.x + f.w * 0.42, f.y + f.h * 0.78], [f.x + f.w * 0.8, f.y + f.h * 0.24]] }); renderAnnots(p); record(); return; }
+  if (ex) return editText(p, ex, false);
+  const size = f.multi ? Math.min(11, f.h * 0.6) : clamp(f.h * 0.58, 6, 13), a = { id: uid(), type: 'text', fkey: k, frect: f.pdf, rot: 0, x: f.x + 2.5, y: f.multi ? f.y + 2 : f.y + (f.h - size * LH) / 2, text: '', size, color: '#111827', bold: false, font: 'sans' };
+  p.annots.push(a); editText(p, a, true);
+}
+
+/* ---------- 選取原有圖片 ---------- */
+async function pageImages(p) {
+  const src = S.sources.get(p.src); src.imgs = src.imgs || [];
+  if (!src.imgs[p.idx]) {
+    const pg = await src.doc.getPage(p.idx + 1), ol = await pg.getOperatorList(), O = pdfjsLib.OPS, T = pdfjsLib.Util.transform, vt = pg.getViewport({ scale: 1 }).transform;
+    const kinds = [O.paintImageXObject, O.paintInlineImageXObject, O.paintImageMaskXObject, O.paintJpegXObject].filter(v => v != null), st = [], out = []; let m = [1, 0, 0, 1, 0, 0];
+    for (let i = 0; i < ol.fnArray.length; i++) {
+      const fn = ol.fnArray[i], ar = ol.argsArray[i];
+      if (fn === O.save) st.push(m); else if (fn === O.restore) m = st.pop() || m; else if (fn === O.transform) m = T(m, ar);
+      else if (fn === O.paintFormXObjectBegin) { st.push(m); if (ar && Array.isArray(ar[0])) m = T(m, ar[0]); } else if (fn === O.paintFormXObjectEnd) m = st.pop() || m;
+      else if (kinds.includes(fn)) { const q = T(vt, m), xs = [q[4], q[0] + q[4], q[2] + q[4], q[0] + q[2] + q[4]], ys = [q[5], q[1] + q[5], q[3] + q[5], q[1] + q[3] + q[5]]; const x = Math.min(...xs), y = Math.min(...ys); out.push({ x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y }); }
+    }
+    src.imgs[p.idx] = out;
+  }
+  return src.imgs[p.idx];
+}
+let lifting = false;
+async function liftImageAt(p, pt) {
+  if (lifting) return; lifting = true;
+  try {
+    const i = info(p), imgs = await pageImages(p), lifted = b => p.annots.some(a => a.bg && Math.abs(a.bg.x - b.x) < 3 && Math.abs(a.bg.y - b.y) < 3 && Math.abs(a.bg.w - b.w) < 5);
+    const hit = imgs.filter(b => b.w > 8 && b.h > 8 && b.w * b.h < i.W * i.H * 0.85 && pt.x >= b.x && pt.x <= b.x + b.w && pt.y >= b.y && pt.y <= b.y + b.h && !lifted(b)).sort((a, b) => a.w * a.h - b.w * b.h)[0];
+    if (!hit) return;
+    const x = Math.max(0, hit.x), y = Math.max(0, hit.y), w = Math.min(i.W, hit.x + hit.w) - x, h = Math.min(i.H, hit.y + hit.h) - y, k = Math.min(3, 2400 / Math.max(w, h));
+    const pg = await S.sources.get(p.src).doc.getPage(p.idx + 1), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k));
+    await pg.render({ canvasContext: c.getContext('2d', { alpha: false }), viewport: pg.getViewport({ scale: k, offsetX: -x * k, offsetY: -y * k }) }).promise;
+    const bytes = await canvasBytes(c), id = uid(); S.assets.set(id, { bytes, png: true, url: URL.createObjectURL(new Blob([bytes], { type: 'image/png' })) });
+    const strip = y > 5 ? { x, y: y - 4, w, h: 2.5 } : { x, y: y + h + 1.5, w, h: 2.5 }, bg = { x: x - 1.5, y: y - 1.5, w: w + 3, h: h + 3, color: sampleColors(p, strip).bg };
+    const a = { id: uid(), type: 'image', asset: id, x, y, w, h, rot: 0, bg }; p.annots.push(a); select(p.id, a.id); toast('已選取這張圖片，可拖曳搬移、拉角落縮放、替換或刪除');
+  } catch (e) { console.error(e); } finally { lifting = false; }
+}
+$('#btnRepl').onclick = () => $('#fileRepl').click();
+$('#fileRepl').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = ''; const s = selAnnot(); if (!f || !s || s.a.type !== 'image') return;
+  try {
+    const im = await imageToJpegOrPng(f, 2000), id = uid(), a = s.a, r = a.rot || 0; S.assets.set(id, { bytes: im.bytes, png: im.png, url: URL.createObjectURL(new Blob([im.bytes], { type: im.png ? 'image/png' : 'image/jpeg' })) });
+    const o0 = rotv(a.w / 2, a.h / 2, r), cx = a.x + o0[0], cy = a.y + o0[1], k = Math.min(a.w / im.w, a.h / im.h), w = im.w * k, h = im.h * k, o1 = rotv(w / 2, h / 2, r);
+    Object.assign(a, { asset: id, w, h, x: cx - o1[0], y: cy - o1[1] }); renderAnnots(s.p); record(); syncProps();
+  } catch (err) { toast(err.message || '圖片讀取失敗'); }
+});
+
+/* ---------- 指標操作（編輯） ---------- */
+function toBase(e, el, p) {
+  const r = el.getBoundingClientRect(), i = info(p), dx = (e.clientX - r.left) / S.scale, dy = (e.clientY - r.top) / S.scale;
+  return p.rot === 90 ? { x: dy, y: i.H - dx } : p.rot === 180 ? { x: i.W - dx, y: i.H - dy } : p.rot === 270 ? { x: i.W - dy, y: dx } : { x: dx, y: dy };
+}
+let drag = null, nudgeT = 0, rafPage = null;
+function drawSoon(p) { const busyNow = !!rafPage; rafPage = p; if (!busyNow) requestAnimationFrame(() => { const q = rafPage; rafPage = null; if (q) renderAnnots(q); }); }
+function keepInPage(p, a) { const i = info(p), b = bbox(a), cx = b.x + b.w / 2, cy = b.y + b.h / 2, dx = clamp(cx, 0, i.W) - cx, dy = clamp(cy, 0, i.H) - cy; if (dx || dy) Object.assign(a, moved(a, dx, dy)); }
+pagesEl.addEventListener('pointerdown', e => {
+  if (S.mode !== 'edit' || e.button > 0 || e.target.closest('.txed')) return;
+  const el = e.target.closest('.page'); if (!el) { if (S.tool === 'select') select(null); return; }
+  const p = pageById(el.dataset.id), pt = toBase(e, el, p);
+  if (S.tool === 'text' || S.tool === 'retext' || S.tool === 'form') return;
+  if (S.tool === 'select') {
+    const h = e.target.closest('[data-h]'), g = e.target.closest('.annot'), s = selAnnot();
+    if (h && s && s.p === p) drag = { kind: 'resize', h: h.dataset.h, p, a: s.a, a0: JSON.parse(JSON.stringify(s.a)), b0: bbox(s.a), pt, el };
+    else if (g) { const a = p.annots.find(a => a.id === g.dataset.aid); if (!a) return; const was = S.sel && S.sel.aid === a.id; if (e.pointerType === 'touch') setTimeout(() => { if (pageById(p.id) && p.annots.includes(a)) select(p.id, a.id); }, 0); else select(p.id, a.id); drag = { kind: 'move', p, a, a0: JSON.parse(JSON.stringify(a)), pt, el, was, moved: false }; }
+    else { select(null); return; }
+  } else {
+    const g = S.style[groupOf(S.tool)], id = uid(), t = S.tool; let a;
+    if (t === 'pen') a = { id, type: 'pen', pts: [[pt.x, pt.y]], color: g.color, stroke: g.stroke };
+    else if (t === 'line' || t === 'arrow') a = { id, type: t, x1: pt.x, y1: pt.y, x2: pt.x, y2: pt.y, color: g.color, stroke: g.stroke };
+    else if (t === 'highlight') a = { id, type: t, x: pt.x, y: pt.y, w: 0, h: 0, color: g.color };
+    else if (t === 'whiteout') a = { id, type: t, x: pt.x, y: pt.y, w: 0, h: 0 };
+    else if (t === 'field') a = { id, type: 'field', kind: S.fieldKind || 'sig', x: pt.x, y: pt.y, w: 0, h: 0, rot: (360 - p.rot) % 360 };
+    else a = { id, type: t, x: pt.x, y: pt.y, w: 0, h: 0, color: g.color, stroke: g.stroke, fill: S.style.fill };
+    p.annots.push(a); drag = { kind: 'draw', p, a, pt, el };
+  }
+  e.preventDefault(); try { pagesEl.setPointerCapture(e.pointerId); } catch (err) {}
+});
+pagesEl.addEventListener('pointermove', e => {
+  if (!drag) return; const { p, a, el } = drag, i = info(p), raw = toBase(e, el, p), pt = { x: clamp(raw.x, 0, i.W), y: clamp(raw.y, 0, i.H) }, dx = pt.x - drag.pt.x, dy = pt.y - drag.pt.y;
+  if (drag.kind === 'move') { if (!drag.moved && Math.hypot(dx, dy) * S.scale < 3) return; drag.moved = true; Object.assign(a, moved(drag.a0, raw.x - drag.pt.x, raw.y - drag.pt.y)); keepInPage(p, a); }
+  else if (drag.kind === 'draw') {
+    if (a.type === 'pen') { const l = a.pts[a.pts.length - 1]; if (Math.hypot(pt.x - l[0], pt.y - l[1]) * S.scale > 1.5) a.pts.push([pt.x, pt.y]); }
+    else if (a.type === 'line' || a.type === 'arrow') { a.x2 = pt.x; a.y2 = pt.y; }
+    else { a.x = Math.min(drag.pt.x, pt.x); a.y = Math.min(drag.pt.y, pt.y); a.w = Math.abs(dx); a.h = Math.abs(dy); }
+  } else {
+    const h = drag.h, b0 = drag.b0;
+    if (h === 'p1') { a.x1 = pt.x; a.y1 = pt.y; } else if (h === 'p2') { a.x2 = pt.x; a.y2 = pt.y; }
+    else {
+      const sx = h[1] === 'e' ? 1 : -1, sy = h[0] === 's' ? 1 : -1, ax = sx > 0 ? b0.x : b0.x + b0.w, ay = sy > 0 ? b0.y : b0.y + b0.h; let b1;
+      if (uniform(a)) { const k = Math.max((raw.x - ax) * sx / (b0.w || 1), (raw.y - ay) * sy / (b0.h || 1), 6 / Math.max(b0.w, b0.h, 1)), w = b0.w * k, hh = b0.h * k; b1 = { x: sx > 0 ? ax : ax - w, y: sy > 0 ? ay : ay - hh, w, h: hh }; }
+      else b1 = { x: Math.min(ax, pt.x), y: Math.min(ay, pt.y), w: Math.max(2, Math.abs(pt.x - ax)), h: Math.max(2, Math.abs(pt.y - ay)) };
+      Object.assign(a, boxed(drag.a0, b0, b1));
+    }
+  }
+  drawSoon(p);
+});
+function endDrag(e) {
+  if (!drag) return; const d = drag; drag = null; const { p, a } = d; rafPage = null; renderAnnots(p);
+  if (d.kind === 'draw') {
+    const b = bbox(a), tiny = a.type === 'pen' ? false : (a.type === 'line' || a.type === 'arrow') ? Math.hypot(b.w, b.h) * S.scale < 5 : (b.w * S.scale < 4 || b.h * S.scale < 4);
+    if (a.type === 'field' && (tiny || Math.min(b.w, b.h) < 12 || Math.max(b.w, b.h) < 30)) { const sz = { sig: [150, 42], name: [110, 24], date: [96, 24] }[a.kind], sw = a.rot % 180 !== 0, w = sw ? sz[1] : sz[0], h = sw ? sz[0] : sz[1], i = info(p); Object.assign(a, { x: clamp(d.pt.x - w / 2, 0, i.W - w), y: clamp(d.pt.y - h / 2, 0, i.H - h), w, h }); renderAnnots(p); record(); return; }
+    if (a.type === 'field') { renderAnnots(p); record(); return; }
+    if (tiny) { p.annots.splice(p.annots.indexOf(a), 1); renderAnnots(p); return; }
+    record(); if (a.type === 'pen' || a.type === 'highlight') renderAnnots(p); else { setTool('select', true); select(p.id, a.id); }
+  } else if (d.kind === 'move') { if (d.moved) record(); else if (d.was && a.type === 'text') editText(p, a, false); }
+  else record();
+}
+pagesEl.addEventListener('pointerup', endDrag);
+pagesEl.addEventListener('pointercancel', () => { if (!drag) return; const d = drag; drag = null; if (d.kind === 'draw') d.p.annots.splice(d.p.annots.indexOf(d.a), 1); else Object.assign(d.a, d.a0); renderAnnots(d.p); });
+pagesEl.addEventListener('touchstart', e => { if (S.mode === 'edit' && S.tool === 'select' && e.touches.length === 1 && e.target.closest('.annot,[data-h]')) e.preventDefault(); }, { passive: false });
+pagesEl.addEventListener('click', e => {
+  if (S.mode !== 'edit' && S.signReq && !S.signReq.done && e.target.closest('.fld-sign')) { openSign(); return; }
+  if (S.mode === 'edit' && S.tool === 'select' && !e.target.closest('.annot,[data-h],.txed')) { const el0 = e.target.closest('.page'); if (el0) { const p0 = pageById(el0.dataset.id); liftImageAt(p0, toBase(e, el0, p0)); } return; }
+  if (S.mode !== 'edit' || (S.tool !== 'text' && S.tool !== 'retext' && S.tool !== 'form') || e.target.closest('.txed')) return; if (S.editing) { commitText(); return; }
+  const el = e.target.closest('.page'); if (!el) return; const p = pageById(el.dataset.id), pt = toBase(e, el, p), g = S.style.text;
+  if (S.tool === 'form') { const fe = e.target.closest('[data-f]'); if (fe) fillField(p, +fe.dataset.f); return; }
+  if (S.tool === 'retext') { const an = e.target.closest('.annot'), ex = an && p.annots.find(a => a.id === an.dataset.aid); if (ex && ex.type === 'text') editText(p, ex, false); else retextAt(p, pt); return; }
+  const r = (360 - p.rot) % 360, o = rotv(0, -g.size * LH / 2, r), a = { id: uid(), type: 'text', x: pt.x + o[0], y: pt.y + o[1], rot: r, text: '', size: g.size, color: g.color, bold: g.bold, font: g.font }; p.annots.push(a); editText(p, a, true);
+});
+pagesEl.addEventListener('dblclick', e => { if (S.mode !== 'edit' || S.tool !== 'select') return; const g = e.target.closest('.annot'), el = e.target.closest('.page'); if (!g || !el) return; const p = pageById(el.dataset.id), a = p.annots.find(a => a.id === g.dataset.aid); if (a && a.type === 'text') editText(p, a, false); });
+/* 觸控：雙指縮放、拖曳中不捲動 */
+let pinch = null; const tdist = e => Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+viewer.addEventListener('touchstart', e => { if (e.touches.length === 2) { if (drag && drag.kind === 'draw') { drag.p.annots.splice(drag.p.annots.indexOf(drag.a), 1); renderAnnots(drag.p); } drag = null; pinch = { d: tdist(e), s: S.scale }; } }, { passive: true });
+viewer.addEventListener('touchmove', e => { if (pinch && e.touches.length === 2) { e.preventDefault(); setScale(pinch.s * tdist(e) / pinch.d, { x: (e.touches[0].clientX + e.touches[1].clientX) / 2, y: (e.touches[0].clientY + e.touches[1].clientY) / 2 }); } else if (drag) e.preventDefault(); }, { passive: false });
+viewer.addEventListener('touchend', e => { if (e.touches.length < 2) pinch = null; });
+viewer.addEventListener('wheel', e => { if (e.ctrlKey || e.metaKey) { e.preventDefault(); setScale(S.scale * (e.deltaY < 0 ? 1.1 : 1 / 1.1), { x: e.clientX, y: e.clientY }); } }, { passive: false });
+
+/* ---------- 插入圖片 ---------- */
+$('#btnImage').onclick = () => $('#fileImg').click();
+$('#fileImg').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try {
+    const im = await imageToJpegOrPng(f, 2000), id = uid(); S.assets.set(id, { bytes: im.bytes, png: im.png, url: URL.createObjectURL(new Blob([im.bytes], { type: im.png ? 'image/png' : 'image/jpeg' })) });
+    const p = S.pages[S.cur], i = info(p), d = dispSize(p), r = (360 - p.rot) % 360, w = Math.min(d.w * 0.45, im.w * 0.75), h = w * im.h / im.w, o = rotv(w / 2, h / 2, r), a = { id: uid(), type: 'image', asset: id, x: i.W / 2 - o[0], y: i.H / 2 - o[1], rot: r, w, h };
+    p.annots.push(a); record(); setTool('select', true); select(p.id, a.id); const el = pageEl(p.id); if (el) el.scrollIntoView({ block: 'nearest' });
+  } catch (err) { toast(err.message || '圖片讀取失敗'); }
+});
+
+/* ---------- 簽名 ---------- */
+function placeImage(bytes, png, pw, ph, maxW) {
+  const id = uid(); S.assets.set(id, { bytes, png, url: URL.createObjectURL(new Blob([bytes], { type: png ? 'image/png' : 'image/jpeg' })) });
+  const p = S.pages[S.cur], i = info(p), r = (360 - p.rot) % 360, w = Math.min(maxW, pw), h = w * ph / pw, o = rotv(w / 2, h / 2, r), a = { id: uid(), type: 'image', asset: id, x: i.W / 2 - o[0], y: i.H / 2 - o[1], rot: r, w, h };
+  p.annots.push(a); record(); setTool('select', true); select(p.id, a.id); const el = pageEl(p.id); if (el) el.scrollIntoView({ block: 'nearest' });
+}
+$('#btnSign').onclick = async () => {
+  commitText(); let saved = null; try { saved = localStorage.getItem('pdfdesk.sign'); } catch (e) {}
+  const pr = modal({ title: '簽名', html: '<p>用手指或滑鼠在白框內簽名，放到頁面後可再搬移、縮放。</p><canvas id="sigPad" width="720" height="300" aria-label="簽名區" style="display:block;width:100%;aspect-ratio:12/5;background:#fff;border:1px solid var(--line);border-radius:8px;touch-action:none;cursor:crosshair"></canvas><div style="margin-top:8px"><button type="button" class="ib outline" id="sigClear">清除重簽</button></div>',
+    actions: [{ label: '取消', value: 0 }, ...(saved ? [{ label: '用上次的簽名', value: 2 }] : []), { label: '放到頁面', value: 1, primary: true }] });
+  const cv = $('#sigPad'), x = cv.getContext('2d'); let down = false, drawn = false, bx0 = 1e9, by0 = 1e9, bx1 = 0, by1 = 0, last = null;
+  const pos = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * cv.width / r.width, (e.clientY - r.top) * cv.height / r.height]; };
+  x.lineWidth = 5; x.lineCap = x.lineJoin = 'round'; x.strokeStyle = '#111827';
+  cv.addEventListener('pointerdown', e => { down = true; last = pos(e); try { cv.setPointerCapture(e.pointerId); } catch (err) {} e.preventDefault(); });
+  cv.addEventListener('pointermove', e => { if (!down) return; const q = pos(e); x.beginPath(); x.moveTo(last[0], last[1]); x.lineTo(q[0], q[1]); x.stroke(); for (const t of [last, q]) { bx0 = Math.min(bx0, t[0]); by0 = Math.min(by0, t[1]); bx1 = Math.max(bx1, t[0]); by1 = Math.max(by1, t[1]); } last = q; drawn = true; });
+  const up = () => { down = false; }; cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+  $('#sigClear').onclick = () => { x.clearRect(0, 0, cv.width, cv.height); drawn = false; bx0 = by0 = 1e9; bx1 = by1 = 0; };
+  const r = await pr; if (!r || !r.value) return; let url = saved;
+  if (r.value === 1) {
+    if (!drawn) return toast('還沒有簽名，請先在白框內簽名。');
+    const pad = 8, sx = Math.max(0, bx0 - pad), sy = Math.max(0, by0 - pad), sw = Math.min(cv.width, bx1 + pad) - sx, sh = Math.min(cv.height, by1 + pad) - sy, c2 = document.createElement('canvas'); c2.width = Math.max(2, Math.round(sw)); c2.height = Math.max(2, Math.round(sh)); c2.getContext('2d').drawImage(cv, -sx, -sy);
+    url = c2.toDataURL('image/png'); try { localStorage.setItem('pdfdesk.sign', url); } catch (e) {}
+  }
+  try { const im = await new Promise((ok, no) => { const g = new Image(); g.onload = () => ok(g); g.onerror = no; g.src = url; }); placeImage(b64(url.split(',')[1]), true, im.naturalWidth, im.naturalHeight, Math.min(170, im.naturalWidth * 0.45)); } catch (e) { toast('簽名讀取失敗，請重簽一次。'); }
+};
+
+/* ---------- 頁面組織 ---------- */
+function buildOrg() {
+  grid.innerHTML = '';
+  S.pages.forEach((p, n) => {
+    const c = document.createElement('div'); c.className = 'card'; c.dataset.id = p.id; c.tabIndex = 0; c.setAttribute('role', 'option'); c.setAttribute('aria-selected', S.orgSel.has(p.id)); c.setAttribute('aria-label', `第 ${n + 1} 頁`);
+    const t = document.createElement('div'); t.className = 'cthumb'; const mobile = window.innerWidth <= 760; t.append(thumbNode(p, n, mobile ? 84 : 126, mobile ? 120 : 170));
+    const f = document.createElement('div'); f.className = 'cfoot'; f.innerHTML = `<span class="grip" title="拖曳調整順序">${icon('grip')}</span><span>${n + 1}</span><span class="ck">${icon('check')}</span>`;
+    c.append(t, f); grid.append(c);
+  });
+  syncOrg();
+}
+function syncOrg() {
+  $$('.card', grid).forEach(c => c.setAttribute('aria-selected', S.orgSel.has(c.dataset.id)));
+  const n = S.orgSel.size; $('#orgCount').textContent = n ? `已選 ${n} 頁` : '點選頁面後可搬移、旋轉或刪除';
+  $('#oAll').querySelector('span').textContent = n === S.pages.length && n ? '取消全選' : '全選';
+  document.body.classList.toggle('org-none', !n); syncEdgesSoon();
+}
+let od = null, lastClick = null;
+grid.addEventListener('pointerdown', e => { const c = e.target.closest('.card'); if (!c || e.button > 0) return; od = { id: c.dataset.id, x: e.clientX, y: e.clientY, active: false, can: e.pointerType === 'mouse' || !!e.target.closest('.grip'), pid: e.pointerId }; });
+grid.addEventListener('pointermove', e => {
+  if (!od || !od.can) return;
+  if (!od.active) { if (Math.hypot(e.clientX - od.x, e.clientY - od.y) < 7) return; od.active = true; try { grid.setPointerCapture(od.pid); } catch (err) {}
+    od.ids = S.orgSel.has(od.id) ? S.pages.filter(p => S.orgSel.has(p.id)).map(p => p.id) : [od.id]; od.ids.forEach(id => grid.querySelector(`.card[data-id="${id}"]`).classList.add('dragging'));
+    const g = document.createElement('div'); g.id = 'ghost'; g.textContent = od.ids.length > 1 ? `搬移 ${od.ids.length} 頁` : `搬移第 ${S.pages.findIndex(p => p.id === od.id) + 1} 頁`; document.body.append(g); od.ghost = g; }
+  od.ghost.style.left = e.clientX + 14 + 'px'; od.ghost.style.top = e.clientY + 14 + 'px';
+  $$('.ins-b,.ins-a', grid).forEach(c => c.classList.remove('ins-b', 'ins-a')); od.target = null;
+  const c = (document.elementFromPoint(e.clientX, e.clientY) || grid).closest('.card');
+  if (c && !od.ids.includes(c.dataset.id)) { const r = c.getBoundingClientRect(), after = e.clientX > r.left + r.width / 2; c.classList.add(after ? 'ins-a' : 'ins-b'); od.target = { id: c.dataset.id, after }; }
+  const o = $('#organizer'), r = o.getBoundingClientRect(); if (e.clientY < r.top + 50) o.scrollTop -= 14; else if (e.clientY > r.bottom - 50) o.scrollTop += 14;
+});
+function endOrg(e) {
+  if (!od) return; const d = od; od = null;
+  if (d.active) { d.ghost.remove(); $$('.ins-b,.ins-a,.dragging', grid).forEach(c => c.classList.remove('ins-b', 'ins-a', 'dragging'));
+    if (d.target && e.type === 'pointerup') { const mv = S.pages.filter(p => d.ids.includes(p.id)); S.pages = S.pages.filter(p => !d.ids.includes(p.id)); const at = S.pages.findIndex(p => p.id === d.target.id) + (d.target.after ? 1 : 0); S.pages.splice(at, 0, ...mv); record(); refreshStructure(); } return; }
+  if (e.type !== 'pointerup') return; const c = e.target.closest && e.target.closest('.card'); if (!c || c.dataset.id !== d.id) return;
+  if (e.shiftKey && lastClick) { const a = S.pages.findIndex(p => p.id === lastClick), b = S.pages.findIndex(p => p.id === d.id); for (let i = Math.min(a, b); i <= Math.max(a, b); i++) S.orgSel.add(S.pages[i].id); }
+  else S.orgSel.has(d.id) ? S.orgSel.delete(d.id) : S.orgSel.add(d.id);
+  lastClick = d.id; syncOrg();
+}
+grid.addEventListener('pointerup', endOrg); grid.addEventListener('pointercancel', endOrg);
+grid.addEventListener('keydown', e => { const c = e.target.closest('.card'); if (c && (e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); S.orgSel.has(c.dataset.id) ? S.orgSel.delete(c.dataset.id) : S.orgSel.add(c.dataset.id); syncOrg(); } });
+grid.addEventListener('dblclick', e => { const c = e.target.closest('.card'); if (!c) return; const n = S.pages.findIndex(p => p.id === c.dataset.id); setMode('view'); requestAnimationFrame(() => goPage(n)); });
+const needSel = () => { if (S.orgSel.size) return true; toast('請先點選要處理的頁面'); return false; };
+const keepSel = fn => { const keep = new Set(S.orgSel); fn(); record(); refreshStructure(); keep.forEach(id => pageById(id) && S.orgSel.add(id)); syncOrg(); };
+$('#oAll').onclick = () => { if (S.orgSel.size === S.pages.length) S.orgSel.clear(); else S.pages.forEach(p => S.orgSel.add(p.id)); syncOrg(); };
+const rot = d => { if (needSel()) keepSel(() => S.pages.forEach(p => { if (S.orgSel.has(p.id)) p.rot = (p.rot + d + 360) % 360; })); };
+$('#oRotL').onclick = () => rot(-90); $('#oRotR').onclick = () => rot(90);
+$('#oLeft').onclick = () => { if (needSel()) keepSel(() => { for (let i = 1; i < S.pages.length; i++) if (S.orgSel.has(S.pages[i].id) && !S.orgSel.has(S.pages[i - 1].id)) [S.pages[i - 1], S.pages[i]] = [S.pages[i], S.pages[i - 1]]; }); };
+$('#oRight').onclick = () => { if (needSel()) keepSel(() => { for (let i = S.pages.length - 2; i >= 0; i--) if (S.orgSel.has(S.pages[i].id) && !S.orgSel.has(S.pages[i + 1].id)) [S.pages[i + 1], S.pages[i]] = [S.pages[i], S.pages[i + 1]]; }); };
+$('#oDup').onclick = () => { if (needSel()) keepSel(() => { S.pages = S.pages.flatMap(p => S.orgSel.has(p.id) ? [p, { ...JSON.parse(JSON.stringify(p)), id: uid(), annots: p.annots.map(a => ({ ...JSON.parse(JSON.stringify(a)), id: uid() })) }] : [p]); }); };
+$('#oDel').onclick = () => { if (!needSel()) return; if (S.orgSel.size >= S.pages.length) return toast('文件至少要保留一頁'); const n = S.orgSel.size; S.pages = S.pages.filter(p => !S.orgSel.has(p.id)); S.orgSel.clear(); record(); refreshStructure(); toast(`已刪除 ${n} 頁，可按復原還原`); };
+$('#oBlank').onclick = async () => { const at = insertIndex(), ref = S.pages[Math.max(0, at - 1)], d = ref ? dispSize(ref) : A4; const src = await blankSource(d.w, d.h); S.pages.splice(at, 0, ...pagesOf(src)); record(); refreshStructure(); toast(`已在第 ${at + 1} 頁插入空白頁`); };
+$('#oAdd').onclick = () => $('#fileAdd').click();
+$('#fileAdd').addEventListener('change', e => { const fs = [...e.target.files]; e.target.value = ''; addFiles(fs); });
+$('#oExtract').onclick = async () => { if (!needSel()) return; await exportPdf(S.pages.filter(p => S.orgSel.has(p.id)), (S.fileName || '文件') + '-擷取'); };
+$('#oNum').onclick = async () => {
+  const c = S.doc.num, opt = (v, l, cur) => `<option value="${v}"${v == cur ? ' selected' : ''}>${l}</option>`;
+  const r = await modal({ title: '頁碼', html: `<p>頁碼會顯示在每一頁，並寫入下載的 PDF；調整頁面順序後會自動重新編號。</p>
+    <div class="field"><label for="nOn">加上頁碼</label><input type="checkbox" id="nOn"${c.on ? ' checked' : ''}></div>
+    <div class="field"><label for="nPos">位置</label><select id="nPos">${opt('bc', '下方置中', c.pos)}${opt('br', '右下角', c.pos)}${opt('bl', '左下角', c.pos)}${opt('tc', '上方置中', c.pos)}${opt('tr', '右上角', c.pos)}</select></div>
+    <div class="field"><label for="nFmt">格式</label><select id="nFmt">${opt('n', '1', c.fmt)}${opt('nN', '1 / 12', c.fmt)}${opt('zh', '第 1 頁', c.fmt)}</select></div>
+    <div class="field"><label for="nStart">起始號碼</label><input type="number" id="nStart" min="0" value="${c.start}"></div>
+    <div class="field"><label for="nSize">字級</label><select id="nSize">${[8, 9, 10, 11, 12, 14].map(v => opt(v, v, c.size)).join('')}</select></div>`, actions: [{ label: '取消', value: 0 }, { label: '套用', value: 1, primary: true }] });
+  if (!r || !r.value) return; const q = s => r.root.querySelector(s);
+  S.doc.num = { on: q('#nOn').checked, pos: q('#nPos').value, fmt: q('#nFmt').value, start: Math.max(0, parseInt(q('#nStart').value) || 1), size: +q('#nSize').value }; record(); refreshDocOv(); toast(S.doc.num.on ? '已加上頁碼' : '已移除頁碼');
+};
+$('#oWm').onclick = async () => {
+  const c = S.doc.wm, opt = (v, l, cur) => `<option value="${v}"${v == cur ? ' selected' : ''}>${l}</option>`;
+  const r = await modal({ title: '浮水印', html: `<p>浮水印文字會疊在每一頁中央，並寫入下載的 PDF。</p>
+    <div class="field"><label for="wOn">加上浮水印</label><input type="checkbox" id="wOn"${c.on ? ' checked' : ''}></div>
+    <div class="field"><label for="wText">文字</label><input type="text" id="wText" value="${esc(c.text)}" placeholder="例如：草稿、機密"></div>
+    <div class="field"><label for="wSize">大小</label><select id="wSize">${opt(36, '小', c.size)}${opt(54, '中', c.size)}${opt(80, '大', c.size)}</select></div>
+    <div class="field"><label for="wAngle">方向</label><select id="wAngle">${opt(45, '斜向 45°', c.angle)}${opt(0, '水平', c.angle)}</select></div>
+    <div class="field"><label for="wOp">濃淡</label><select id="wOp">${opt(0.1, '淡', c.op)}${opt(0.15, '適中', c.op)}${opt(0.3, '深', c.op)}</select></div>
+    <div class="field"><label for="wColor">顏色</label><select id="wColor">${opt('#6b7280', '灰', c.color)}${opt('#e03131', '紅', c.color)}${opt('#1971c2', '藍', c.color)}</select></div>`, actions: [{ label: '取消', value: 0 }, { label: '套用', value: 1, primary: true }] });
+  if (!r || !r.value) return; const q = s => r.root.querySelector(s), text = q('#wText').value.trim();
+  if (q('#wOn').checked && !text) return toast('請輸入浮水印文字');
+  S.doc.wm = { on: q('#wOn').checked, text, size: +q('#wSize').value, angle: +q('#wAngle').value, op: +q('#wOp').value, color: q('#wColor').value }; record(); refreshDocOv(); toast(S.doc.wm.on ? '已加上浮水印' : '已移除浮水印');
+};
+
+/* ---------- 匯出 ---------- */
+let dl = null; (async () => { try { if (window.claude && window.claude.use) dl = await window.claude.use('downloads'); } catch (e) {} })();
+function fieldParts(a) {
+  // 簽署欄位輸出成一條簽名線＋下方小字說明（依顯示方向）
+  const r = a.rot || 0, right = rotv(1, 0, r), down = rotv(0, 1, r), cs = [[a.x, a.y], [a.x + a.w, a.y], [a.x, a.y + a.h], [a.x + a.w, a.y + a.h]];
+  const score = c => c[1] * down[1] + c[0] * down[0] - (c[0] * right[0] + c[1] * right[1]) * 1e-3, bl = cs.reduce((m, c) => score(c) > score(m) ? c : m, cs[0]), len = r % 180 ? a.h : a.w;
+  const x2 = bl[0] + right[0] * len, y2 = bl[1] + right[1] * len, cap = { sig: '簽名 Signature', name: '姓名 Name', date: '日期 Date' }[a.kind];
+  return [{ type: 'line', x1: bl[0], y1: bl[1], x2, y2, color: '#8f989c', stroke: 0.7 }, { type: 'text', x: bl[0] + down[0] * 1.6, y: bl[1] + down[1] * 1.6, rot: r, text: cap, size: 6.5, color: '#8f989c', font: 'sans', bold: false }];
+}
+async function buildPdf(list, extra = {}) {
+  const L = PDFLib, out = await L.PDFDocument.create(), docs = new Map(), used = new Set(), imgs = new Map();
+  const hex = c => { const n = parseInt(c.slice(1), 16); return L.rgb((n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255); };
+  const total = S.pages.length, tcache = new Map(), rtext = async a => { const k = JSON.stringify([a.text, a.size, a.color, a.bold, a.font]); if (!tcache.has(k)) { const r = await rasterText(a); tcache.set(k, { ...r, im: await out.embedPng(r.bytes) }); } return tcache.get(k); };
+  for (let li = 0; li < list.length; li++) {
+    if (li % 8 === 0 && list.length > 8) { $('#busyText').textContent = `產生 PDF 中… ${li + 1} / ${list.length}`; await sleep(0); }
+    const p = list[li], n = Math.max(0, S.pages.indexOf(p)), src = S.sources.get(p.src), i = info(p);
+    if (!docs.has(p.src)) { const d = src.lib || await L.PDFDocument.load(src.bytes, { ignoreEncryption: true }); if (d.isEncrypted) throw new Error(`「${src.name}」受保護，無法寫入新檔。`); docs.set(p.src, d); }
+    const sd = docs.get(p.src);
+    const [pg] = await out.copyPages(sd, [p.idx]); out.addPage(pg); pg.setRotation(L.degrees((i.rot0 + p.rot) % 360));
+    const d = dispSize(p), hasOv = S.doc.num.on || (S.doc.wm.on && S.doc.wm.text); if (!p.annots.length && !hasOv) continue;
+    if (hasOv) {
+      const jp = await src.doc.getPage(p.idx + 1), Td = jp.getViewport({ scale: 1, rotation: (i.rot0 + p.rot) % 360 }).transform;
+      pg.pushOperators(L.pushGraphicsState(), L.concatTransformationMatrix(...spaceMatrix(Td, d.h)));
+      if (S.doc.wm.on && S.doc.wm.text) { const b = wmBox(p), im = (await rtext(b.a)).im, t = S.doc.wm.angle * Math.PI / 180, cy = d.h - b.cy;
+        pg.drawImage(im, { x: b.cx - (b.w / 2 * Math.cos(t) - b.h / 2 * Math.sin(t)), y: cy - (b.w / 2 * Math.sin(t) + b.h / 2 * Math.cos(t)), width: b.w, height: b.h, rotate: L.degrees(S.doc.wm.angle), opacity: S.doc.wm.op }); }
+      if (S.doc.num.on) { const b = numBox(p, n, total), im = (await rtext(b.a)).im; pg.drawImage(im, { x: b.x, y: d.h - b.y - b.h, width: b.w, height: b.h }); }
+      pg.pushOperators(L.popGraphicsState());
+    }
+    if (!p.annots.length) continue; const H = i.H, filled = p.annots.filter(a => a.frect).map(a => a.frect);
+    if (filled.length) { try { const an = pg.node.Annots(); if (an) for (let j = an.size() - 1; j >= 0; j--) { const wd = an.lookup(j); if (!(wd instanceof L.PDFDict) || wd.get(L.PDFName.of('Subtype')) !== L.PDFName.of('Widget')) continue; const ra = wd.lookup(L.PDFName.of('Rect')), r = [0, 1, 2, 3].map(q => ra.lookup(q).asNumber()), n = [Math.min(r[0], r[2]), Math.min(r[1], r[3]), Math.max(r[0], r[2]), Math.max(r[1], r[3])]; if (filled.some(fr => fr.every((v, q) => Math.abs(v - n[q]) < 0.6))) an.remove(j); } } catch (e) { console.error(e); } }
+    pg.pushOperators(L.pushGraphicsState(), L.concatTransformationMatrix(...spaceMatrix(i.T, H)), L.setLineJoin(L.LineJoinStyle.Round));
+    for (const a of p.annots.flatMap(a => a.type === 'field' ? fieldParts(a) : [a])) {
+      const col = a.color && a.type !== 'whiteout' ? hex(a.color) : null;
+      if (a.type === 'rect') pg.drawRectangle({ x: a.x, y: H - a.y - a.h, width: a.w, height: a.h, borderColor: col, borderWidth: a.stroke, color: a.fill ? col : undefined, opacity: a.fill ? 0.22 : undefined });
+      else if (a.type === 'ellipse') pg.drawEllipse({ x: a.x + a.w / 2, y: H - a.y - a.h / 2, xScale: a.w / 2, yScale: a.h / 2, borderColor: col, borderWidth: a.stroke, color: a.fill ? col : undefined, opacity: a.fill ? 0.22 : undefined });
+      else if (a.type === 'highlight') pg.drawRectangle({ x: a.x, y: H - a.y - a.h, width: a.w, height: a.h, color: col, opacity: 0.4, blendMode: L.BlendMode.Multiply });
+      else if (a.type === 'whiteout') pg.drawRectangle({ x: a.x, y: H - a.y - a.h, width: a.w, height: a.h, color: hex(a.color || '#ffffff') });
+      else if (a.type === 'line') pg.drawLine({ start: { x: a.x1, y: H - a.y1 }, end: { x: a.x2, y: H - a.y2 }, thickness: a.stroke, color: col, lineCap: L.LineCapStyle.Round });
+      else if (a.type === 'arrow') { const g = arrowGeo(a); pg.drawLine({ start: { x: a.x1, y: H - a.y1 }, end: { x: g.ex, y: H - g.ey }, thickness: a.stroke, color: col, lineCap: L.LineCapStyle.Round }); pg.drawSvgPath(`M${g.head[0]} L${g.head[1]} L${g.head[2]} Z`.replace(/,/g, ' '), { x: 0, y: H, color: col }); }
+      else if (a.type === 'pen') pg.drawSvgPath(penPath(a.pts), { x: 0, y: H, borderColor: col, borderWidth: a.stroke, borderLineCap: L.LineCapStyle.Round });
+      else if (a.type === 'text') { if (a.bg) pg.drawRectangle({ x: a.bg.x, y: H - a.bg.y - a.bg.h, width: a.bg.w, height: a.bg.h, color: hex(a.bg.color) }); const r = await rasterText(a), im = await out.embedPng(r.bytes), o = rotv(0, r.h, a.rot || 0); pg.drawImage(im, { x: a.x + o[0], y: H - a.y - o[1], width: r.w, height: r.h, rotate: L.degrees(-(a.rot || 0)) }); }
+      else if (a.type === 'image') { if (a.bg) pg.drawRectangle({ x: a.bg.x, y: H - a.bg.y - a.bg.h, width: a.bg.w, height: a.bg.h, color: hex(a.bg.color) }); const as = S.assets.get(a.asset); if (!as) continue; if (!imgs.has(a.asset)) imgs.set(a.asset, as.png ? await out.embedPng(as.bytes) : await out.embedJpg(as.bytes)); const o = rotv(0, a.h, a.rot || 0); pg.drawImage(imgs.get(a.asset), { x: a.x + o[0], y: H - a.y - o[1], width: a.w, height: a.h, rotate: L.degrees(-(a.rot || 0)) }); }
+    }
+    pg.pushOperators(L.popGraphicsState());
+  }
+  for (const ap of extra.appendPages || []) { const im = await out.embedPng(ap.bytes); out.addPage([ap.w, ap.h]).drawImage(im, { x: 0, y: 0, width: ap.w, height: ap.h }); }
+  if (extra.info) { const dict = out.getInfoDict(); for (const [k, v] of Object.entries(extra.info)) dict.set(L.PDFName.of(k), L.PDFHexString.fromText(v)); }
+  return out.save();
+}
+async function exportPdf(list, name, saveAs) {
+  flushNudge(); commitText(); busy(true, '產生 PDF 中…'); let bytes;
+  try { bytes = await buildPdf(list); } catch (e) { busy(false); console.error(e); toast(e.message && /受保護/.test(e.message) ? e.message : '產生 PDF 時發生錯誤，請再試一次。'); return false; }
+  busy(false); const snap = S.undo[S.undo.length - 1], whole = list === S.pages, blob = new Blob([bytes], { type: 'application/pdf' }), fn = safeName(name) + '.pdf';
+  const ok = DESKTOP && whole ? await dkSave(blob, fn, { saveAs, adopt: true }) : await saveBlob(blob, fn);
+  if (ok && whole) S.saved = snap; return ok;
+}
+/* 桌面版存檔：覆蓋原檔或另存新檔 */
+async function dkSave(blob, filename, { saveAs = true, adopt = false } = {}) {
+  try {
+    const r = await DK.save({ data: await blob.arrayBuffer(), name: filename, path: !saveAs && adopt ? S.filePath : null });
+    if (!r || r.canceled) return false;
+    if (adopt) { S.filePath = r.path; S.fileName = r.name.replace(/\.pdf$/i, ''); $('#fileName').value = S.fileName; DK.setTitle(S.fileName); S.sample = false; syncMeta(); }
+    toast(r.backup ? `已儲存「${r.name}」，原檔已備份` : `已儲存「${r.name}」`); return true;
+  } catch (e) { toast(String(e && e.message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '') || '儲存失敗，請再試一次。'); return false; }
+}
+window.__pdfApp = Object.assign(window.__pdfApp || {}, { saveNow: () => exportPdf(S.pages, S.fileName, false),
+  // 關閉視窗前由主程式呼叫：先把正在輸入的文字與微調確定下來，再判斷有沒有未儲存的修改
+  isDirty: () => { try { flushNudge(); commitText(); } catch (e) {} return S.undo[S.undo.length - 1] !== S.saved; } });
+const safeName = n => (n || '文件').replace(/\.pdf$/i, '').replace(/[\\/:*?"<>|]/g, '_');
+async function saveBlob(blob, filename) {
+  if (DESKTOP) return dkSave(blob, filename, { saveAs: true });
+  if (dl) { try { await dl.save({ filename, data: blob }); toast(`已下載 ${filename}`); return true; } catch (e) { toast(e && e.code === 'declined' ? '已取消下載' : '這個畫面無法下載檔案，請改在 claude.ai 開啟此頁再試。'); return false; } }
+  try { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = filename; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 30000); toast(`已產生 ${filename}`); return true; } catch (e) { toast('這個畫面無法下載檔案。'); return false; }
+}
+/* 頁面存成圖片（多頁時打包成 zip） */
+const crcT = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+const crc32 = u => { let c = 0xFFFFFFFF; for (let i = 0; i < u.length; i++) c = crcT[(c ^ u[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+function zipStore(files) {
+  const enc = new TextEncoder(), parts = [], cen = []; let off = 0;
+  for (const f of files) {
+    const nm = enc.encode(f.name), crc = crc32(f.data), n = f.data.length, h = new DataView(new ArrayBuffer(30)), c = new DataView(new ArrayBuffer(46));
+    h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(12, 0x21, true); h.setUint32(14, crc, true); h.setUint32(18, n, true); h.setUint32(22, n, true); h.setUint16(26, nm.length, true);
+    c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true); c.setUint16(14, 0x21, true); c.setUint32(16, crc, true); c.setUint32(20, n, true); c.setUint32(24, n, true); c.setUint16(28, nm.length, true); c.setUint32(42, off, true);
+    parts.push(h.buffer, nm, f.data); cen.push(c.buffer, nm); off += 30 + nm.length + n;
+  }
+  const cs = cen.reduce((s, b) => s + b.byteLength, 0), e = new DataView(new ArrayBuffer(22)); e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, cs, true); e.setUint32(16, off, true);
+  return new Blob([...parts, ...cen, e.buffer], { type: 'application/zip' });
+}
+async function pagesToImages(list) {
+  const bytes = await buildPdf(list), doc = await pdfjsLib.getDocument(pdfOpts(bytes)).promise, files = [], base = safeName(S.fileName);
+  try { for (let i = 1; i <= doc.numPages; i++) {
+    $('#busyText').textContent = `轉成圖片中… ${i} / ${doc.numPages}`; const pg = await doc.getPage(i), v1 = pg.getViewport({ scale: 1 }), vp = pg.getViewport({ scale: Math.min(2.2, Math.sqrt(12e6 / (v1.width * v1.height))) });
+    const c = document.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height); await pg.render({ canvasContext: c.getContext('2d', { alpha: false }), viewport: vp }).promise;
+    files.push({ name: `${base}-${String(i).padStart(2, '0')}.jpg`, data: await canvasBytes(c, 'image/jpeg', 0.9) }); c.width = c.height = 1;
+  } } finally { try { doc.destroy(); } catch (e) {} }
+  return files;
+}
+window.__pdfApp = Object.assign(window.__pdfApp || {}, { pagesToImages, zipStore });
+$('#oImg').onclick = async () => {
+  const list = S.orgSel.size ? S.pages.filter(p => S.orgSel.has(p.id)) : S.pages; if (list.length > 60) return toast('一次最多存 60 頁，請先選取要存成圖片的頁面');
+  busy(true, '轉成圖片中…'); let files; try { files = await pagesToImages(list); } catch (e) { console.error(e); busy(false); return toast('轉成圖片時發生錯誤，請再試一次。'); } busy(false);
+  if (files.length === 1) saveBlob(new Blob([files[0].data], { type: 'image/jpeg' }), safeName(S.fileName) + '.jpg'); else saveBlob(zipStore(files), safeName(S.fileName) + '-圖片.zip');
+};
+Object.assign(window.__pdfApp, { S, buildPdf, exportPdf });
+
+/* ---------- 搜尋 ---------- */
+async function pageText(p) { const src = S.sources.get(p.src); if (src.texts[p.idx] == null) { try { const pg = await src.doc.getPage(p.idx + 1), tc = await pg.getTextContent(); src.texts[p.idx] = tc.items.map(i => i.str + (i.hasEOL ? ' ' : '')).join('').normalize('NFKC').replace(/\s+/g, ' ').replace(/([\u2e80-\u9fff\uff00-\uffef\u3000-\u303f]) (?=[\u2e80-\u9fff\uff00-\uffef\u3000-\u303f])/g, '$1'); } catch (e) { src.texts[p.idx] = ''; } } return src.texts[p.idx]; }
+let searchRun = 0;
+async function pageHits(p, qn) {
+  const items = await pageItems(p), map = [], out = []; let s = '';
+  items.forEach((it, k) => { const t = it.str.normalize('NFKC').toLowerCase(); for (let c = 0; c < t.length; c++) { if (/\s/.test(t[c])) continue; s += t[c]; map.push([k, c, t.length]); } });
+  let i = -1; while ((i = s.indexOf(qn, i + 1)) >= 0 && out.length < 400) { let j = i; const end = i + qn.length; while (j < end) { const k = map[j][0]; let e = j; while (e + 1 < end && map[e + 1][0] === k) e++; const it = items[k]; if (Math.abs(it.ang) < 0.03) { const a = map[j][1] / map[j][2], b = (map[e][1] + 1) / map[e][2]; out.push({ x: it.x + it.w * a, y: it.base - it.h * 0.9, w: it.w * (b - a), h: it.h * 1.15 }); } j = e + 1; } }
+  return out;
+}
+function clearHits() { const old = [...S.hits.keys()]; S.hits.clear(); old.forEach(id => { const p = pageById(id); if (p) renderAnnots(p); }); }
+async function runSearch(q) {
+  const run = ++searchRun, hits = $('#hits'), infoEl = $('#searchInfo'); hits.innerHTML = ''; clearHits(); q = q.trim(); if (!q) { infoEl.textContent = '輸入關鍵字後按搜尋，點結果可跳到該頁。'; return; }
+  infoEl.textContent = '搜尋中…'; q = q.normalize('NFKC').replace(/\s+/g, ' ').replace(/([\u2e80-\u9fff]) (?=[\u2e80-\u9fff])/g, '$1'); const ql = q.toLowerCase(), qn = ql.replace(/\s+/g, ''); let count = 0, anyText = false;
+  for (let n = 0; n < S.pages.length && count < 300; n++) {
+    const t = await pageText(S.pages[n]); if (run !== searchRun) return; if (t) anyText = true; const tl = t.toLowerCase(); let i = -1;
+    if (qn && tl.replace(/\s+/g, '').includes(qn)) { try { const hr = await pageHits(S.pages[n], qn); if (run !== searchRun) return; if (hr.length) { S.hits.set(S.pages[n].id, hr); renderAnnots(S.pages[n]); } } catch (e) {} }
+    while ((i = tl.indexOf(ql, i + 1)) >= 0 && count < 300) { count++; const b = document.createElement('button'); b.className = 'hit'; const a = Math.max(0, i - 14);
+      b.innerHTML = `<b>第 ${n + 1} 頁</b>　${esc(t.slice(a, i))}<mark>${esc(t.slice(i, i + q.length))}</mark>${esc(t.slice(i + q.length, i + q.length + 24))}`; b.onclick = () => { goPage(n); if (window.innerWidth <= 760) document.body.classList.add('side-closed'); }; hits.append(b); }
+  }
+  infoEl.textContent = count ? `找到 ${count}${count >= 300 ? '+' : ''} 筆` : anyText ? `找不到「${q}」` : '這份文件沒有可搜尋的文字（可能是掃描檔或圖片）。';
+}
+$('#searchBox').addEventListener('submit', e => { e.preventDefault(); runSearch($('#searchInput').value); });
+function sidePane(n) { $$('.sidetabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.pane === n)); $('#paneThumbs').hidden = n !== 'thumbs'; $('#paneSearch').hidden = n !== 'search'; }
+$$('.sidetabs button').forEach(b => b.onclick = () => sidePane(b.dataset.pane));
+function openSearch() { if (S.mode === 'org') setMode('view'); document.body.classList.remove('side-closed'); sidePane('search'); $('#searchInput').focus(); }
+
+/* ---------- 事件接線 ---------- */
+$$('.modes button').forEach(b => b.onclick = () => setMode(b.dataset.mode));
+$$('[data-tool]').forEach(b => b.onclick = () => setTool(b.dataset.tool));
+$('#btnSide').onclick = () => { if (S.mode === 'org') setMode('view'); document.body.classList.toggle('side-closed'); requestAnimationFrame(() => S.fit && setScale(fitScale(S.fit), null, true)); };
+$('#scrim').onclick = () => document.body.classList.add('side-closed');
+new MutationObserver(() => $('#btnSide').setAttribute('aria-expanded', !document.body.classList.contains('side-closed'))).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+$('#btnUndo').onclick = undo; $('#btnRedo').onclick = redo;
+$('#btnOpen').onclick = () => $('#fileMain').click();
+$('#fileMain').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) openMain(f); });
+$('#btnSave').onclick = () => exportPdf(S.pages, S.fileName, false);
+async function compressPdf(bytes, dpi, q) {
+  const doc = await pdfjsLib.getDocument(pdfOpts(bytes)).promise, out = await PDFLib.PDFDocument.create();
+  try { for (let i = 1; i <= doc.numPages; i++) {
+    $('#busyText').textContent = `壓縮中… ${i} / ${doc.numPages}`; const pg = await doc.getPage(i), v1 = pg.getViewport({ scale: 1 }), vp = pg.getViewport({ scale: Math.min(dpi / 72, Math.sqrt(14e6 / (v1.width * v1.height))) });
+    const c = document.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height); await pg.render({ canvasContext: c.getContext('2d', { alpha: false }), viewport: vp }).promise;
+    const im = await out.embedJpg(await canvasBytes(c, 'image/jpeg', q)); c.width = c.height = 1; out.addPage([v1.width, v1.height]).drawImage(im, { x: 0, y: 0, width: v1.width, height: v1.height });
+  } } finally { try { doc.destroy(); } catch (e) {} }
+  return out.save();
+}
+const mb = n => (n / 1048576).toFixed(n < 1048576 ? 2 : 1) + ' MB';
+$('#btnSaveOpt').onclick = async () => {
+  flushNudge(); commitText();
+  const r = await modal({ title: DESKTOP ? '另存新檔' : '下載選項', html: `<div class="field"><label for="dzOn">壓縮檔案大小</label><input type="checkbox" id="dzOn"></div>
+    <div class="field"><label for="dzQ">壓縮程度</label><select id="dzQ"><option value="150,0.8">清晰（適合列印）</option><option value="110,0.72" selected>一般（適合傳送）</option><option value="80,0.6">最小（僅供瀏覽）</option></select></div>
+    <p style="font-size:12.5px">壓縮會把每一頁轉成圖片，檔案變小，但文字之後無法選取或搜尋。對掃描檔最有效；原本就很小的文字檔可能反而變大。</p>
+    <div class="field"><label for="dzPw">加上開啟密碼</label><input type="password" id="dzPw" autocomplete="new-password" placeholder="不設密碼就留空"></div>
+    <div class="field"><label for="dzPw2">再輸入一次</label><input type="password" id="dzPw2" autocomplete="new-password"></div>`, actions: [{ label: '取消', value: 0 }, { label: DESKTOP ? '選擇位置並儲存' : '下載', value: 1, primary: true }] });
+  if (!r || !r.value) return; const q = k => r.root.querySelector(k), zip = q('#dzOn').checked, pw = q('#dzPw').value, cfg = q('#dzQ').value.split(',').map(Number);
+  if (pw && pw !== q('#dzPw2').value) return toast('兩次輸入的密碼不一樣，請重新設定。');
+  if (!zip && !pw) return exportPdf(S.pages, S.fileName, true);
+  busy(true, '產生 PDF 中…'); let bytes, note = '';
+  try {
+    bytes = await buildPdf(S.pages); const before = bytes.length;
+    if (zip) { const small = await compressPdf(bytes, cfg[0], cfg[1]); if (small.length < before) { bytes = small; note = `已壓縮：${mb(before)} → ${mb(small.length)}`; } else note = '這份文件壓縮後不會更小，已保留原本的內容'; }
+    if (pw) { busy(true, '加密中…'); const X = await loadX(), d = await X.PDFDocument.load(bytes, { updateMetadata: false }); d.encrypt({ userPassword: pw, ownerPassword: pw }); bytes = await d.save(); }
+  } catch (e) { console.error(e); busy(false); return toast(pw ? '加密時發生錯誤，請確認網路連線後再試。' : '產生 PDF 時發生錯誤，請再試一次。'); }
+  busy(false); const snap = S.undo[S.undo.length - 1], blob = new Blob([bytes], { type: 'application/pdf' }), ok = DESKTOP ? await dkSave(blob, safeName(S.fileName) + '.pdf', { saveAs: true, adopt: true }) : await saveBlob(blob, safeName(S.fileName) + '.pdf');
+  if (ok && DESKTOP) S.saved = snap; if (ok && note) setTimeout(() => toast(note), 1200);
+};
+Object.assign(window.__pdfApp, { compressPdf, loadX });
+/* 列印（僅桌面版；網頁版的環境不允許列印） */
+/* ---------- 列印預覽（桌面版） ---------- */
+const PAPERS = { A4: [210, 297], A3: [297, 420], B4: [257, 364], B5: [182, 257], A5: [148, 210], Letter: [215.9, 279.4], Legal: [215.9, 355.6] };
+const PP = { doc: null, list: [], sheets: [], geo: null, io: null, gen: 0, busy: false, printers: null };
+const ppLoad = () => { try { return JSON.parse(localStorage.getItem('pdfdesk.print') || '{}'); } catch (e) { return {}; } };
+const ppStore = c => { try { localStorage.setItem('pdfdesk.print', JSON.stringify({ printer: c.printer, paper: c.paper, orient: c.orient, scale: c.scale, pct: c.pct, nup: c.nup, duplex: c.duplex, color: c.color, q: c.q, collate: c.collate })); } catch (e) {} };
+const segVal = id => $(`#${id} [aria-checked="true"]`).dataset.v;
+const segSet = (id, v) => $$(`#${id} button`).forEach(b => { b.setAttribute('aria-checked', b.dataset.v === v); b.tabIndex = b.dataset.v === v ? 0 : -1; });
+/* 焦點留在列印視窗裡：按鈕變成不能按時，改把焦點放在視窗本身，Esc 與 Tab 才有作用 */
+function ppKeepFocus() { const a = document.activeElement, pp = $('#pp'); if (pp.hidden) return; if (!a || a === document.body || !pp.contains(a) || a.disabled) { const go = $('#ppGo'); (go.disabled ? pp : go).focus({ preventScroll: true }); } }
+function ppCfg() {
+  return { printer: $('#ppPrinter').value, copies: clamp(parseInt($('#ppCopies').value) || 1, 1, 999), collate: $('#ppCollate').checked, range: ($$('input[name=ppRange]').find(r => r.checked) || {}).value || 'all',
+    custom: $('#ppCustom').value, paper: $('#ppPaper').value, orient: segVal('ppOrient'), scale: $('#ppScale').value, pct: clamp(parseInt($('#ppPct').value) || 100, 10, 400), nup: +$('#ppNup').value, duplex: $('#ppDuplex').value, color: segVal('ppColor'), q: +$('#ppQ').value };
+}
+function parseRange(t, total) {
+  const out = []; t = t.normalize('NFKC').replace(/[，、；;]/g, ',').replace(/[－—–~～至到]/g, '-').replace(/\s+/g, ''); if (!t) return { err: '請輸入要列印的頁碼。' };
+  for (const part of t.split(',').filter(Boolean)) {
+    const m = part.match(/^(\d*)-(\d*)$/), one = part.match(/^\d+$/); let a, b;
+    if (one) a = b = +part; else if (m && (m[1] || m[2])) { a = m[1] ? +m[1] : 1; b = m[2] ? +m[2] : total; } else return { err: `無法辨識「${part}」，請用「1-3, 5」這樣的寫法。` };
+    if (a > b) return { err: `「${part}」的起訖頁顛倒了，請寫成 ${b}-${a}。` };
+    if (a < 1 || b > total) return { err: `這份文件只有 ${total} 頁，頁碼請填 1 到 ${total}。` };
+    for (let i = a; i <= b; i++) out.push(i - 1);
+  }
+  return { idx: out };
+}
+function ppPages(c) {
+  const n = S.pages.length;
+  if (c.range === 'cur') return { idx: [clamp(S.cur, 0, n - 1)] };
+  if (c.range === 'sel') { const idx = S.pages.map((p, i) => S.orgSel.has(p.id) ? i : -1).filter(i => i >= 0); return idx.length ? { idx } : { err: '還沒有在「頁面」選取頁面。' }; }
+  if (c.range === 'custom') return parseRange(c.custom, n);
+  return { idx: S.pages.map((_, i) => i) };
+}
+function ppGeometry(c, sizes) {
+  const [pw, ph] = PAPERS[c.paper] || PAPERS.A4, majLand = sizes.filter(s => s.w > s.h).length * 2 > sizes.length;
+  const land = c.orient === 'auto' ? (c.nup === 2 ? !majLand : majLand) : c.orient === 'land', W = land ? ph : pw, H = land ? pw : ph;
+  const fit = c.nup > 1 || c.scale === 'fit', m = fit ? 5 : 0, g = c.nup > 1 ? 4 : 0, cells = [];
+  if (c.nup === 1) cells.push([m, m, W - 2 * m, H - 2 * m]);
+  else if (c.nup === 2) { if (W >= H) { const cw = (W - 2 * m - g) / 2; cells.push([m, m, cw, H - 2 * m], [m + cw + g, m, cw, H - 2 * m]); } else { const ch = (H - 2 * m - g) / 2; cells.push([m, m, W - 2 * m, ch], [m, m + ch + g, W - 2 * m, ch]); } }
+  else { const cw = (W - 2 * m - g) / 2, ch = (H - 2 * m - g) / 2; cells.push([m, m, cw, ch], [m + cw + g, m, cw, ch], [m, m + ch + g, cw, ch], [m + cw + g, m + ch + g, cw, ch]); }
+  return { W, H, land, pw, ph, fit, cells };
+}
+function ppPlace(c, geo, cell, s) {
+  const pt2mm = 25.4 / 72, w = s.w * pt2mm, h = s.h * pt2mm, [cx, cy, cw, ch] = cell, k0 = Math.min(cw / w, ch / h), k1 = Math.min(cw / h, ch / w), rot = (c.orient === 'auto' || c.nup > 1) && (w > h) !== (cw > ch) && k1 > k0 * 1.02;
+  const k = geo.fit ? (rot ? k1 : k0) : c.scale === 'custom' ? c.pct / 100 : 1, dw = (rot ? h : w) * k, dh = (rot ? w : h) * k;
+  return { rot, k, x: cx + (cw - dw) / 2, y: cy + (ch - dh) / 2, w: dw, h: dh };
+}
+async function ppCompose(si, dpi, forPrint) {
+  const c = PP.cfg, geo = PP.geo, sheet = PP.sheets[si], pxmm = dpi / 25.4, cv = document.createElement('canvas'); cv.width = Math.round(geo.W * pxmm); cv.height = Math.round(geo.H * pxmm);
+  const x = cv.getContext('2d', { alpha: false }); x.fillStyle = '#fff'; x.fillRect(0, 0, cv.width, cv.height); if (c.color === 'bw') x.filter = 'grayscale(1)';
+  for (let j = 0; j < sheet.length; j++) {
+    const n = sheet[j], pg = await PP.doc.getPage(n + 1), s = PP.sizes[n], pl = ppPlace(c, geo, geo.cells[j], s), r = ((pg.rotate || 0) + (pl.rot ? 270 : 0)) % 360;  // 需要轉向時逆時針轉 90 度（頁面上緣朝左，和 Windows 橫向列印相同）
+    const vp = pg.getViewport({ scale: pl.k * (25.4 / 72) * pxmm, rotation: r }), tmp = document.createElement('canvas'); tmp.width = Math.max(1, Math.round(vp.width)); tmp.height = Math.max(1, Math.round(vp.height));
+    await pg.render({ canvasContext: tmp.getContext('2d', { alpha: false }), viewport: vp }).promise;
+    x.save(); x.beginPath(); x.rect(0, 0, cv.width, cv.height); x.clip(); x.drawImage(tmp, Math.round(pl.x * pxmm), Math.round(pl.y * pxmm), Math.round(pl.w * pxmm), Math.round(pl.h * pxmm)); x.restore(); tmp.width = tmp.height = 1;
+    if (!forPrint) { x.filter = 'none'; x.strokeStyle = 'rgba(0,0,0,.18)'; x.lineWidth = 1; x.strokeRect(Math.round(pl.x * pxmm) + .5, Math.round(pl.y * pxmm) + .5, Math.round(pl.w * pxmm) - 1, Math.round(pl.h * pxmm) - 1); if (c.color === 'bw') x.filter = 'grayscale(1)'; }
+  }
+  return cv;
+}
+const ppPaperCount = c => c.duplex === 'simplex' ? PP.sheets.length : Math.ceil(PP.sheets.length / 2);
+function ppSummary() {
+  const c = PP.cfg, faces = PP.sheets.length, paper = c.duplex === 'simplex' ? faces : Math.ceil(faces / 2);
+  $('#ppSum').textContent = faces ? `${PP.list.length} 頁，印成 ${paper} 張紙${c.duplex !== 'simplex' && faces > 1 ? '（雙面）' : ''}${c.copies > 1 ? ` × ${c.copies} 份，共 ${paper * c.copies} 張` : ''}　${c.paper} ${PP.geo.land ? '橫向' : '直向'}` : '';
+}
+function ppRefresh() {
+  if (!PP.doc) return; const c = ppCfg(), gen = ++PP.gen; PP.cfg = c; ppStore(c);
+  $('#ppCustom').disabled = c.range !== 'custom'; $('#ppPctWrap').hidden = c.scale !== 'custom' || c.nup > 1; $('#ppScale').disabled = c.nup > 1; $('#ppScaleNote').hidden = c.nup < 2; $('#ppCollate').disabled = c.copies < 2;
+  const r = ppPages(c), box = $('#ppSheets'); $('#ppErr').textContent = r.err && c.range === 'custom' && !c.custom.trim() ? '' : (r.err || '');
+  if (PP.io) PP.io.disconnect(); box.innerHTML = '';
+  if (r.err) { PP.list = []; PP.sheets = []; $('#ppGo').disabled = $('#ppSys').disabled = true; box.innerHTML = `<p class="pp-empty">${esc(c.range === 'custom' && !c.custom.trim() ? '輸入要列印的頁碼後，這裡會顯示預覽。' : r.err)}</p>`; $('#ppSum').textContent = ''; return; }
+  PP.list = r.idx; PP.sheets = []; for (let i = 0; i < PP.list.length; i += c.nup) PP.sheets.push(PP.list.slice(i, i + c.nup));
+  PP.geo = ppGeometry(c, PP.list.map(i => PP.sizes[i])); $('#ppSys').disabled = !PP.sheets.length; $('#ppGo').disabled = !PP.sheets.length || !(PP.printers && PP.printers.length); ppSummary();
+  const maxW = Math.min(box.clientWidth - 64, 760), maxH = Math.max(320, box.clientHeight - 80), k = Math.min(maxW / PP.geo.W, maxH / PP.geo.H), frag = document.createDocumentFragment();
+  PP.io = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) { PP.io.unobserve(e.target); ppDraw(e.target, gen); } }, { root: box, rootMargin: '400px 0px' });
+  PP.sheets.forEach((sh, i) => {
+    const d = document.createElement('div'); d.className = 'pp-sheet'; const label = c.duplex === 'simplex' || PP.sheets.length < 2 ? `第 ${i + 1} 張` : `第 ${Math.floor(i / 2) + 1} 張${i % 2 ? '背面' : '正面'}`;
+    d.innerHTML = `<div class="pp-paper" style="width:${PP.geo.W * k}px;height:${PP.geo.H * k}px" data-i="${i}"></div><div class="pp-cap">${label}（第 ${sh.map(n => n + 1).join('、')} 頁）</div>`; frag.append(d); PP.io.observe(d.firstChild);
+  });
+  box.append(frag); box.scrollTop = 0; ppKeepFocus();
+}
+let ppChain = Promise.resolve();
+function ppDraw(el, gen) {
+  ppChain = ppChain.then(async () => {
+    if (gen !== PP.gen || !el.isConnected) return;
+    try { const cv = await ppCompose(+el.dataset.i, Math.min(150, (parseFloat(el.style.width) * Math.min(window.devicePixelRatio || 1, 2)) / PP.geo.W * 25.4), false); if (gen === PP.gen && el.isConnected) { el.innerHTML = ''; el.append(cv); } } catch (e) { console.error(e); }
+  });
+}
+async function ppPrinters() {
+  const sel = $('#ppPrinter'), saved = ppLoad().printer; let list = [];
+  try { list = await DK.printers(); } catch (e) { console.error(e); }
+  PP.printers = list;
+  sel.innerHTML = list.length ? list.map(p => `<option value="${esc(p.name)}">${esc(p.displayName || p.name)}${p.isDefault ? '（預設）' : ''}</option>`).join('') : '<option value="">找不到印表機</option>';
+  const def = list.find(p => p.name === saved) || list.find(p => p.isDefault) || list[0]; if (def) sel.value = def.name;
+  $('#ppPErr').textContent = list.length ? '' : '這台電腦找不到印表機，請先到 Windows 設定新增印表機。';
+  $('#ppGo').disabled = !list.length || !PP.sheets.length; ppKeepFocus();
+}
+let ppReturn = null;
+async function printDoc() {
+  if (!DESKTOP) return toast('這個畫面無法直接列印，請先下載再列印。');
+  if (!$('#pp').hidden) return; flushNudge(); commitText(); busy(true, '準備列印預覽…'); const prs = PP.printers && PP.printers.length ? null : ppPrinters();
+  try {
+    const bytes = await buildPdf(S.pages); if (PP.doc) { try { PP.doc.destroy(); } catch (e) {} }
+    PP.doc = await pdfjsLib.getDocument(pdfOpts(bytes)).promise; PP.sizes = [];
+    for (let i = 1; i <= PP.doc.numPages; i++) { const v = (await PP.doc.getPage(i)).getViewport({ scale: 1 }); PP.sizes.push({ w: v.width, h: v.height }); }
+  } catch (e) { console.error(e); busy(false); return toast('準備列印時發生錯誤，請再試一次。'); }
+  if (prs) await prs; busy(false); const st = ppLoad();
+  if (st.paper) $('#ppPaper').value = st.paper; if (st.scale) $('#ppScale').value = st.scale; if (st.pct) $('#ppPct').value = st.pct; if (st.nup) $('#ppNup').value = st.nup; if (st.duplex) $('#ppDuplex').value = st.duplex; if (st.q) $('#ppQ').value = st.q;
+  if (st.orient) segSet('ppOrient', st.orient); if (st.color) segSet('ppColor', st.color); if (st.collate != null) $('#ppCollate').checked = st.collate;
+  $('#ppCopies').value = 1; $('#ppAllN').textContent = `（${S.pages.length} 頁）`; $('#ppCurN').textContent = `（第 ${S.cur + 1} 頁）`;
+  const ns = S.pages.filter(p => S.orgSel.has(p.id)).length; $('#ppSelRow').hidden = !ns; $('#ppSelN').textContent = `（${ns} 頁）`;
+  $$('input[name=ppRange]').forEach(r => r.checked = r.value === (ns ? 'sel' : 'all'));
+  ppReturn = document.activeElement; $('#ppGo').disabled = !(PP.printers && PP.printers.length); $('#pp').hidden = false; ppKeepFocus(); requestAnimationFrame(ppRefresh);
+}
+function ppClose() { if (PP.busy) return; $('#pp').hidden = true; PP.gen++; if (PP.io) PP.io.disconnect(); $('#ppSheets').innerHTML = ''; if (PP.doc) { try { PP.doc.destroy(); } catch (e) {} PP.doc = null; } if (ppReturn && ppReturn.focus) ppReturn.focus(); }
+async function ppGo(system) {
+  const c = ppCfg(); if (PP.busy || !PP.sheets.length) return; if (!system && !c.printer) return toast('請先選擇印表機。');
+  if (PP.sheets.length > 500) return toast('一次最多印 500 張，請縮小頁面範圍。');
+  PP.busy = true; let job = null;
+  try {
+    job = await DK.printBegin();
+    for (let i = 0; i < PP.sheets.length; i++) {
+      busy(true, `準備列印… ${i + 1} / ${PP.sheets.length}`); const cv = await ppCompose(i, c.q, true), b = await canvasBytes(cv, 'image/jpeg', 0.92); cv.width = cv.height = 1;
+      await DK.printAdd(job, i, b.buffer);
+    }
+    busy(true, system ? '開啟系統列印對話框…' : '傳送到印表機…'); const g = PP.geo;
+    const res = await DK.printRun(job, { silent: !system, deviceName: c.printer, copies: c.copies, collate: c.collate, duplexMode: c.duplex, color: c.color !== 'bw', landscape: g.land, pageSize: ['A3', 'A4', 'A5', 'Letter', 'Legal'].includes(c.paper) ? c.paper : { width: Math.round(g.pw * 1000), height: Math.round(g.ph * 1000) }, sheet: [g.W, g.H], count: PP.sheets.length, title: S.fileName || '文件' });
+    job = null; busy(false); PP.busy = false;
+    if (res && res.ok) { const n = ppPaperCount(c) * (system ? 1 : c.copies); ppClose(); toast(system ? '已送出列印' : `已送出列印，共 ${n} 張紙`); }
+    else if (res && /cancel/i.test(res.reason || '')) toast('已取消列印');
+    else toast('列印沒有完成' + (res && res.reason ? `（${res.reason}）` : '') + '，請確認印表機已開機並連線。');
+  } catch (e) { console.error(e); toast('列印時發生錯誤，請再試一次。'); }
+  finally { busy(false); PP.busy = false; if (job) DK.printAbort(job); }
+}
+if ($('#pp')) {
+  $('#ppSheets').addEventListener('wheel', e => e.stopPropagation(), { passive: true });
+  ['ppPrinter', 'ppPaper', 'ppScale', 'ppNup', 'ppDuplex', 'ppQ', 'ppCollate'].forEach(id => $('#' + id).addEventListener('change', id === 'ppPrinter' || id === 'ppQ' || id === 'ppCollate' ? () => { PP.cfg = ppCfg(); ppStore(PP.cfg); } : ppRefresh));
+  $('#ppCopies').addEventListener('input', () => { PP.cfg = ppCfg(); $('#ppCollate').disabled = PP.cfg.copies < 2; if (PP.geo) ppSummary(); });
+  $('#ppCopies').addEventListener('change', e => { e.target.value = ppCfg().copies; });
+  $('#ppPct').addEventListener('change', ppRefresh);
+  let ct; $('#ppCustom').addEventListener('input', () => { clearTimeout(ct); ct = setTimeout(ppRefresh, 350); });
+  $$('input[name=ppRange]').forEach(r => r.addEventListener('change', () => { ppRefresh(); if (r.value === 'custom' && r.checked) $('#ppCustom').focus(); }));
+  ['ppOrient', 'ppColor'].forEach(id => {
+    segSet(id, segVal(id));
+    $('#' + id).addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; segSet(id, b.dataset.v); ppRefresh(); });
+    // 單選群組：方向鍵切換選項（和一般選項按鈕相同）
+    $('#' + id).addEventListener('keydown', e => { const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!d) return; e.preventDefault(); const bs = $$(`#${id} button`), i = bs.findIndex(b => b.getAttribute('aria-checked') === 'true'), b = bs[(i + d + bs.length) % bs.length]; segSet(id, b.dataset.v); b.focus(); ppRefresh(); });
+  });
+  $('#ppCancel').onclick = ppClose; $('#ppGo').onclick = () => ppGo(false); $('#ppSys').onclick = () => ppGo(true);
+  $('#pp').addEventListener('keydown', e => {
+    if (e.key === 'Escape') { e.preventDefault(); ppClose(); }
+    if (e.key === 'Tab') { const f = $$('#pp button:not([disabled]),#pp select:not([disabled]),#pp input:not([disabled])').filter(el => el.offsetParent && el.tabIndex >= 0 && !(el.type === 'radio' && !el.checked));
+      if (document.activeElement === $('#pp')) { e.preventDefault(); (e.shiftKey ? f[f.length - 1] : f[0]).focus(); e.stopPropagation(); return; } if (!f.length) return; const a = f[0], z = f[f.length - 1]; if (e.shiftKey && document.activeElement === a) { e.preventDefault(); z.focus(); } else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus(); } }
+    e.stopPropagation();
+  });
+  window.addEventListener('resize', () => { if (!$('#pp').hidden) { clearTimeout(ct); ct = setTimeout(ppRefresh, 200); } });
+}
+$('#btnPrint').onclick = printDoc; window.__pdfApp.printDoc = printDoc; window.__pdfApp.PP = PP;
+/* 文字辨識（把頁面影像交給 Claude） */
+let ask = null; (async () => { try { if (window.claude && window.claude.use) ask = await window.claude.use('sample'); } catch (e) {} })();
+$('#btnOcr').onclick = async () => {
+  if (!ask) return toast('這個畫面無法使用文字辨識，請在 claude.ai 開啟此頁再試。');
+  const n = S.cur, p = S.pages[n], c0 = await modal({ title: `辨識第 ${n + 1} 頁的文字`, html: '<p>會把這一頁的影像傳給 Claude 辨識，並使用你的 Claude 用量。其他頁面與檔案本身不會傳出。</p>', actions: [{ label: '取消', value: 0 }, { label: '開始辨識', value: 1, primary: true }] }); if (!c0 || !c0.value) return;
+  let blobs; try {
+    const pg = await S.sources.get(p.src).doc.getPage(p.idx + 1), d = dispSize(p), vp = pg.getViewport({ scale: Math.min(2400 / Math.max(d.w, d.h), 3), rotation: (info(p).rot0 + p.rot) % 360 }), c = document.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+    await pg.render({ canvasContext: c.getContext('2d', { alpha: false }), viewport: vp }).promise; let lim = null; try { lim = await ask.limits(); } catch (e) {} if (!lim || !lim.images) return toast('這個畫面無法傳送影像給 Claude。');
+    const cut = (y0, y1) => new Promise(ok => { const k = document.createElement('canvas'); k.width = c.width; k.height = Math.round((y1 - y0) * c.height); k.getContext('2d').drawImage(c, 0, -Math.round(y0 * c.height)); k.toBlob(ok, 'image/jpeg', 0.9); });
+    blobs = lim.images.maxCount >= 2 && c.height > c.width ? [await cut(0, 0.53), await cut(0.47, 1)] : [await cut(0, 1)];
+  } catch (e) { console.error(e); return toast('無法準備頁面影像，請再試一次。'); }
+  const ctl = new AbortController(), pr = modal({ title: `第 ${n + 1} 頁的文字`, html: '<textarea id="ocrOut" readonly aria-label="辨識結果" style="width:100%;height:46vh;border:1px solid var(--line);border-radius:8px;padding:10px;background:var(--surface-2);line-height:1.6;resize:none">辨識中，約需十幾秒…</textarea>', actions: [{ label: '關閉', value: 0 }, { label: '複製文字', value: 1, primary: true }] });
+  const box = $('#ocrOut'); let text = '', done = false;
+  pr.then(async r => { ctl.abort(); if (r && r.value && text) { try { await navigator.clipboard.writeText(text); toast('已複製辨識出的文字'); } catch (e) { toast('無法自動複製，請長按文字手動複製。'); } } });
+  try {
+    const res = await ask((blobs.length > 1 ? '這兩張圖是同一頁文件的上半部與下半部，中間有少量重疊。' : '這張圖是一頁文件。') + '請完整轉錄頁面上看得到的所有文字，保留原本的換行與段落；表格用空白對齊成列；重疊的部分不要重複；看不清楚的字用「□」代替。只輸出轉錄的文字本身，不要加任何說明或標題。', { images: blobs, signal: ctl.signal, onText: ({ text: t }) => { text = t; if (box.isConnected) box.value = t; } });
+    text = res.text; done = true; if (box.isConnected) box.value = text + (res.truncated ? '\n\n（內容太長，後面沒有辨識完）' : '');
+    const src = S.sources.get(p.src); if (!(src.texts[p.idx] || '').trim()) src.texts[p.idx] = text.normalize('NFKC').replace(/\s+/g, ' ');
+  } catch (e) { if (e && e.code === 'cancelled') return; const msg = e && e.code === 'not_granted' ? '沒有取得使用 Claude 的許可，無法辨識。' : e && e.code === 'rate_limited' ? '目前用量已達上限，請稍後再試。' : e && e.code === 'refused' ? 'Claude 無法處理這一頁的內容。' : '辨識時發生錯誤，請再試一次。'; if (box.isConnected) box.value = msg; else toast(msg); }
+};
+$('#fileName').addEventListener('input', e => { S.fileName = e.target.value.trim(); if (DESKTOP) DK.setTitle(S.fileName); });
+$('#fileName').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); });
+$('#btnPrev').onclick = () => goPage(S.cur - 1, true); $('#btnNext').onclick = () => goPage(S.cur + 1, true);
+$('#pageInput').addEventListener('change', e => { const n = parseInt(e.target.value); if (n >= 1 && n <= S.pages.length) goPage(n - 1); e.target.value = clamp(n || S.cur + 1, 1, S.pages.length); });
+$('#pageInput').addEventListener('focus', e => e.target.select());
+$('#btnZoomIn').onclick = () => setScale(S.scale * 1.2); $('#btnZoomOut').onclick = () => setScale(S.scale / 1.2);
+$('#btnZoomInE').onclick = () => setScale(S.scale * 1.2); $('#btnZoomOutE').onclick = () => setScale(S.scale / 1.2);
+$('#zoomSel').addEventListener('change', e => { e.target.blur(); if (e.target.value !== 'cur') setScale(+e.target.value); });
+$('#btnFitW').onclick = () => applyFit('w'); $('#btnFitP').onclick = () => applyFit('p');
+$('#btnSearch').onclick = openSearch;
+window.addEventListener('resize', () => { if (S.fit && S.mode !== 'org') setScale(fitScale(S.fit), null, true); });
+document.addEventListener('keydown', e => {
+  const tag = (e.target.tagName || '').toLowerCase(), typing = tag === 'input' || tag === 'textarea', mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
+  if ($('#modalBg')) return;
+  if (!$('#pp').hidden) { if (k === 'escape') { e.preventDefault(); ppClose(); } return; }
+  if (mod && k === 'p') { e.preventDefault(); printDoc(); return; }
+  if (mod && k === 's') { e.preventDefault(); e.shiftKey ? $('#btnSaveOpt').click() : exportPdf(S.pages, S.fileName, false); } else if (mod && k === 'o') { e.preventDefault(); $('#fileMain').click(); } else if (mod && k === 'f') { e.preventDefault(); openSearch(); }
+  if (typing) return;
+  if (mod && k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); } else if (mod && k === 'y') { e.preventDefault(); redo(); }
+  else if (mod && (k === '=' || k === '+')) { e.preventDefault(); setScale(S.scale * 1.2); } else if (mod && k === '-') { e.preventDefault(); setScale(S.scale / 1.2); }
+  else if (mod && k === 'c' && S.mode === 'edit' && S.sel) { const s = selAnnot(); if (s) { S.clip = JSON.stringify(s.a); toast('已複製物件，按 Ctrl+V 貼到目前頁面'); } }
+  else if (mod && k === 'v' && S.mode === 'edit' && S.clip) { e.preventDefault(); const p = S.pages[S.cur], c = JSON.parse(S.clip); delete c.bg; c.id = uid(); const o = rotv(14, 14, (360 - p.rot) % 360); Object.assign(c, moved(c, o[0], o[1])); keepInPage(p, c); p.annots.push(c); S.clip = JSON.stringify(c); record(); setTool('select', true); select(p.id, c.id); }
+  else if (mod && k === 'd' && S.mode === 'edit' && S.sel) { e.preventDefault(); $('#btnDup').click(); }
+  else if (mod && k === 'a' && S.mode === 'org') { e.preventDefault(); S.pages.forEach(p => S.orgSel.add(p.id)); syncOrg(); }
+  else if (k === 'delete' || k === 'backspace') { if (S.mode === 'edit' && S.sel) { e.preventDefault(); deleteSel(); } else if (S.mode === 'org' && S.orgSel.size && k === 'delete') $('#oDel').click(); }
+  else if (k === 'escape') { if (S.mode === 'edit') { select(null); setTool('select'); } else if (S.mode === 'org') { S.orgSel.clear(); syncOrg(); } }
+  else if (S.mode === 'edit' && S.sel && k.startsWith('arrow')) { e.preventDefault(); const s = selAnnot(), st = e.shiftKey ? 10 : 1, dx = k === 'arrowleft' ? -st : k === 'arrowright' ? st : 0, dy = k === 'arrowup' ? -st : k === 'arrowdown' ? st : 0, o = rotv(dx, dy, (360 - s.p.rot) % 360); Object.assign(s.a, moved(s.a, o[0], o[1])); keepInPage(s.p, s.a); renderAnnots(s.p); clearTimeout(nudgeT); nudgeT = setTimeout(() => { nudgeT = 0; record(); }, 400); }
+  else if (S.mode !== 'org' && (k === 'pagedown' || k === 'pageup')) { e.preventDefault(); goPage(S.cur + (k === 'pagedown' ? 1 : -1), true); }
+});
+/* 拖放檔案 */
+let dragDepth = 0; const hasFiles = e => e.dataTransfer && [...e.dataTransfer.types].includes('Files');
+document.addEventListener('dragenter', e => { if (!hasFiles(e)) return; dragDepth++; $('#drop').textContent = S.mode === 'org' ? '放開即可加入這份文件' : '放開即可開啟檔案'; $('#drop').hidden = false; });
+document.addEventListener('dragleave', e => { if (!hasFiles(e)) return; if (--dragDepth <= 0) { dragDepth = 0; $('#drop').hidden = true; } });
+document.addEventListener('dragover', e => { if (hasFiles(e)) e.preventDefault(); });
+document.addEventListener('drop', e => { if (!hasFiles(e)) return; e.preventDefault(); dragDepth = 0; $('#drop').hidden = true; const fs = [...e.dataTransfer.files].filter(f => f.type === 'application/pdf' || f.type.startsWith('image/') || /\.pdf$/i.test(f.name)); if (!fs.length) return toast('請放入 PDF 或圖片檔'); S.mode === 'org' ? addFiles(fs) : openMain(fs[0]); });
+if ($('#pp')) $('#pp').addEventListener('dragover', e => e.stopPropagation(), true);
+
+/* ---------- 桌面版：設定、預設程式、外部開檔 ---------- */
+let assocPoll = 0;
+async function assocState() { try { return await DK.assoc.status(); } catch (e) { return { supported: false }; } }
+async function makeDefault() {
+  let r; try { r = await DK.assoc.makeDefault(); } catch (e) { return toast('無法設定預設程式：' + String(e.message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '')); }
+  if (r && r.isDefault) return toast('PDF 工作檯已經是開啟 PDF 的預設程式');
+  toast('請在 Windows 跳出的視窗選「PDF 工作檯」，再按「一律」（Windows 10 請勾選「一律使用此應用程式」後按「確定」）', 12000); clearInterval(assocPoll); let n = 0;
+  assocPoll = setInterval(async () => { const st = await assocState(); if (st.isDefault) { clearInterval(assocPoll); toast('完成：PDF 檔案之後會用 PDF 工作檯開啟'); const el = $('#stAssoc'); if (el) el.outerHTML = assocHtml(st); } else if (++n > 90) clearInterval(assocPoll); }, 2000);
+}
+const assocHtml = st => `<div id="stAssoc"><p>${st.isDefault ? '<span class="st-state ok">' + icon('check') + ' 目前是開啟 PDF 的預設程式</span>' : '<span class="st-state">目前不是開啟 PDF 的預設程式</span>'}</p>
+  <div class="st-btns">${st.isDefault ? '' : '<button type="button" class="ib primary" id="stMake">設為 PDF 預設程式</button><button type="button" class="ib outline" id="stWin">開啟 Windows 預設應用程式設定</button>'}${st.registered ? '<button type="button" class="ib outline" id="stDel">移除檔案關聯</button>' : ''}</div></div>`;
+async function openSettings() {
+  const st = await assocState(), info = await DK.info().catch(() => ({}));
+  const pr = modal({ title: '設定', html: `<section class="st-sec"><h3>PDF 預設程式</h3>${st.supported ? assocHtml(st) : '<p>這台電腦不支援設定預設程式。</p>'}</section>
+    <section class="st-sec"><h3>儲存與備份</h3><p>按「儲存」會直接覆蓋原檔。每次開啟檔案後第一次儲存前，會先備份原檔；備份資料夾保留最近 30 份。</p><div class="st-btns"><button type="button" class="ib outline" id="stBak">開啟備份資料夾</button></div></section>
+    <section class="st-sec"><h3>版本</h3><p>PDF 工作檯 v${esc(info.version || '')}</p></section>`, actions: [{ label: '關閉', value: 0, primary: true }] });
+  const root = $('#modalBg');
+  root.addEventListener('click', async e => {
+    const id = e.target.closest('button') && e.target.closest('button').id;
+    if (id === 'stMake') makeDefault();
+    else if (id === 'stWin') DK.assoc.openSettings();
+    else if (id === 'stBak') DK.openBackups();
+    else if (id === 'stDel') { try { await DK.assoc.unregister(); toast('已移除檔案關聯'); $('#stAssoc').outerHTML = assocHtml(await assocState()); } catch (err) { toast('移除失敗，請再試一次。'); } }
+  });
+  await pr; clearInterval(assocPoll);
+}
+const typeOf = n => (/\.png$/i.test(n) ? 'image/png' : /\.jpe?g$/i.test(n) ? 'image/jpeg' : /\.webp$/i.test(n) ? 'image/webp' : 'application/pdf');
+async function openExternal(f) {
+  if (!f || !f.data) return; const file = new File([f.data], f.name, { type: typeOf(f.name) });
+  if (S.mode === 'org') setMode('view'); if (!$('#pp').hidden) ppClose(); const m = $('#modalBg'); if (m) { m.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await sleep(50); } await openMain(file, f.path);
+}
+if (DESKTOP) {
+  $('#btnPrint').hidden = false; $('#btnOcr').hidden = true; $('#btnSettings').hidden = false; $('#btnSettings').onclick = openSettings;
+  const sv = $('#btnSave'); sv.title = '儲存 (Ctrl+S)'; sv.setAttribute('aria-label', '儲存'); sv.querySelector('span').textContent = '儲存';
+  const so = $('#btnSaveOpt'); so.title = '另存新檔，可壓縮或加上密碼 (Ctrl+Shift+S)'; so.setAttribute('aria-label', '另存新檔');
+  DK.onOpenFile(openExternal);
+}
+
+/* ---------- 電子簽署：請對方簽署 ---------- */
+const SIGN_URL = 'https://albertliuspielbery-cloud.github.io/pdf-sign/';
+const SIGNONLY = () => !!window.PDFDESK_SIGNSITE || location.hash === '#sign';
+const sha256 = async u8 => [...new Uint8Array(await crypto.subtle.digest('SHA-256', u8))].map(b => b.toString(16).padStart(2, '0')).join('');
+const lsGet = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } }, lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+const pad2 = n => String(n).padStart(2, '0');
+const fmtDate = d => `${d.getFullYear()}/${pad2(d.getMonth() + 1)}/${pad2(d.getDate())}`;
+const fmtTime = d => { const o = -d.getTimezoneOffset(), sg = o >= 0 ? '+' : '-', a = Math.abs(o); return `${fmtDate(d)} ${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}（UTC${sg}${pad2(a / 60 | 0)}:${pad2(a % 60)}）`; };
+function base2disp(p, x, y) { const i = info(p); return p.rot === 90 ? [i.H - y, x] : p.rot === 180 ? [i.W - x, i.H - y] : p.rot === 270 ? [y, i.W - x] : [x, y]; }
+function dispRect(p, a) { const c = [[a.x, a.y], [a.x + a.w, a.y + a.h]].map(([x, y]) => base2disp(p, x, y)); const x = Math.min(c[0][0], c[1][0]), y = Math.min(c[0][1], c[1][1]); return { x, y, w: Math.abs(c[0][0] - c[1][0]), h: Math.abs(c[0][1] - c[1][1]) }; }
+const fieldCount = fs => ['sig', 'name', 'date'].map(k => [k, fs.filter(f => f.kind === k).length]).filter(x => x[1]).map(([k, n]) => `${FIELD_LABEL[k]} ${n} 處`).join('、');
+
+$$('#fieldKind button').forEach(b => b.addEventListener('click', () => {
+  const s = selAnnot(); S.fieldKind = b.dataset.v;
+  if (s && s.a.type === 'field') { s.a.kind = b.dataset.v; renderAnnots(s.p); record(); }
+  syncProps();
+}));
+$('#btnSendSign').onclick = exportForSigning;
+
+async function exportForSigning() {
+  flushNudge(); commitText(); if (S.signReq && !S.signReq.done) return toast('這是別人請你簽署的檔案，請直接簽署。');
+  const fields = []; S.pages.forEach((p, n) => p.annots.forEach(a => { if (a.type === 'field') { const r = dispRect(p, a); fields.push({ p: n, kind: a.kind, x: +r.x.toFixed(2), y: +r.y.toFixed(2), w: +r.w.toFixed(2), h: +r.h.toFixed(2) }); } }));
+  if (!fields.some(f => f.kind === 'sig')) { if (S.mode !== 'edit') setMode('edit'); setTool('field'); return toast('請先在頁面上放至少一個「簽名」欄位。'); }
+  const r = await modal({ title: '匯出待簽署檔', html: `<p>共 ${fields.length} 個欄位：${fieldCount(fields)}。對方打開後輸入姓名，就會自動產生簽名並填好這些欄位。</p>
+    <label class="sg-agree"><input type="checkbox" id="exRec" checked> 簽好的檔案最後附上一頁「電子簽署紀錄」（簽署人、時間、檔案指紋）</label>
+    <label class="sg-agree" style="margin-top:10px"><input type="checkbox" id="exLock" checked> 簽好後鎖定文件，避免被其他 PDF 軟體修改</label>`, actions: [{ label: '取消', value: 0 }, { label: '匯出', value: 1, primary: true }] });
+  if (!r || !r.value) return; const record_ = r.root.querySelector('#exRec').checked, lock = r.root.querySelector('#exLock').checked;
+  const meta = { v: 1, id: (uid() + uid()).slice(0, 12).toUpperCase(), title: S.fileName || '文件', created: new Date().toISOString(), record: record_, lock, fields };
+  busy(true, '產生待簽署檔…'); let bytes;
+  try { bytes = await buildPdf(S.pages, { info: { PDFDeskSign: JSON.stringify(meta) } }); } catch (e) { console.error(e); busy(false); return toast('產生檔案時發生錯誤，請再試一次。'); }
+  const hash = await sha256(bytes); busy(false);
+  const sent = lsGet('pdfdesk.sent', []); sent.push({ hash, id: meta.id, name: meta.title, time: meta.created }); lsSet('pdfdesk.sent', sent.slice(-300));
+  const fn = safeName(S.fileName).replace(/-?已簽署$/, '') + '-待簽署.pdf';
+  if (!await saveBlob(new Blob([bytes], { type: 'application/pdf' }), fn)) return;
+  S.saved = S.undo[S.undo.length - 1];   // 內容已存進待簽署檔，之後開別的檔不必再問
+  const g = modal({ title: '待簽署檔已產生', html: `<ol class="sg-steps"><li>把「${esc(fn)}」傳給對方（LINE、Email 都可以）。</li><li>請對方用下面這個網址打開，選擇這個檔案後簽署：</li></ol>
+    <div class="sg-url"><input id="sgLink" readonly value="${esc(SIGN_URL)}" aria-label="簽署網址"><button type="button" class="ib outline" id="sgCopy">複製網址</button></div>
+    <ol class="sg-steps" start="3"><li>對方簽好會得到「…-已簽署.pdf」，請他傳回給你。用這個程式打開，可以看到簽署人與時間。</li></ol>`, actions: [{ label: '完成', value: 0, primary: true }] });
+  $('#sgCopy').onclick = async () => { try { await navigator.clipboard.writeText(SIGN_URL); toast('已複製網址'); } catch (e) { $('#sgLink').select(); toast('請長按網址手動複製'); } };
+  await g;
+}
+
+function setupSign() {
+  S.signReq = null; S.signedInfo = null; const src = S.pages[0] && S.sources.get(S.pages[0].src); let meta = null;
+  try { meta = src && src.signMeta ? JSON.parse(src.signMeta) : null; } catch (e) {}
+  if (meta && meta.v === 1 && Array.isArray(meta.fields) && meta.fields.length) {
+    const ids = new Set();
+    meta.fields.forEach(f => { const p = S.pages[f.p]; if (!p || !['sig', 'name', 'date'].includes(f.kind)) return; const a = { id: uid(), type: 'field', kind: f.kind, x: +f.x, y: +f.y, w: +f.w, h: +f.h, rot: 0 }; p.annots.push(a); ids.add(a.id); });
+    if (ids.size) { S.signReq = { meta, ids, src, done: false }; S.undo = [snapshot()]; S.saved = S.undo[0]; syncHistory(); S.pages.forEach(renderAnnots); refreshThumbSvgs();
+      const req = S.signReq; sha256(src.orig).then(h => { if (S.signReq === req && lsGet('pdfdesk.sent', []).some(x => x.hash === h)) { req.mine = true; renderSignBar(); } }).catch(() => {}); }
+  }
+  try { S.signedInfo = src && src.signed ? JSON.parse(src.signed) : null; } catch (e) {}
+  if (S.signReq || S.signedInfo) S.filePath = null;   // 待簽署檔與已簽署檔不直接覆蓋
+  if (S.signReq && S.mode !== 'view') setMode('view');
+  renderSignBar();
+}
+function renderSignBar() {
+  const bar = $('#signBar'), land = $('#signLanding'), so = SIGNONLY(); bar.className = '';
+  land.hidden = !(so && S.sample); document.body.classList.toggle('sl-on', !land.hidden);
+  const touch = matchMedia('(pointer:coarse)').matches;
+  if (S.signReq && !S.signReq.done) {
+    const ids = S.signReq.ids, n = ids.size, fs = S.pages.flatMap(p => p.annots.filter(a => ids.has(a.id))), pgs = S.pages.map((p, i) => p.annots.some(a => ids.has(a.id)) ? i + 1 : 0).filter(Boolean);
+    const where = S.pages.length > 1 ? `黃色框在第 ${pgs.join('、')} 頁。` : '';
+    const sub = S.signReq.mine && !so ? '這是你在這台電腦匯出的待簽署檔，請把它傳給對方簽署。' : `${where}先看過內容，再按「開始簽署」。`;
+    bar.innerHTML = `<div class="sb-msg">${icon('inkpen')}<div>這份文件請你簽署（${fieldCount(fs)}）<div class="sb-sub">${sub}</div></div></div><button type="button" class="ib primary" id="sbGo">開始簽署</button>`;
+    bar.hidden = false; $('#sbGo').onclick = openSign;
+  } else if (S.signReq && S.signReq.done) {
+    const ok = S.signReq.saveOk !== false, nm = esc(S.signReq.outName || '');
+    if (ok) bar.innerHTML = `<div class="sb-msg">${icon('check')}<div>簽署完成，已下載「${nm}」。<div class="sb-sub">請把這個檔案傳回給對方（LINE 可用「檔案」傳送）。${touch ? '找不到檔案的話：iPhone 在「檔案」App 的「下載項目」，Android 在「下載」資料夾。' : ''}</div></div></div><button type="button" class="ib outline" id="sbAgain">再下載一次</button>${so ? '<button type="button" class="ib outline" id="sbOther">簽另一份</button>' : ''}`;
+    else { bar.className = 'sb-warn'; bar.innerHTML = `<div class="sb-msg">${icon('inkpen')}<div>已簽好，但檔案沒有下載成功。<div class="sb-sub">請按「再下載一次」。還是不行的話，請改用 Safari 或 Chrome 開啟這個網頁再簽一次。</div></div></div><button type="button" class="ib primary" id="sbAgain">再下載一次</button>`; }
+    bar.hidden = false; $('#sbAgain').onclick = async () => { S.signReq.saveOk = await saveBlob(new Blob([S.signReq.outBytes], { type: 'application/pdf' }), S.signReq.outName); renderSignBar(); }; const o = $('#sbOther'); if (o) o.onclick = () => $('#fileMain').click();
+  } else if (S.signedInfo) {
+    const si = S.signedInfo, mine = lsGet('pdfdesk.sent', []).find(x => x.hash === si.pendingHash), t = si.time ? fmtTime(new Date(si.time)) : '';
+    if (so) bar.innerHTML = `<div class="sb-msg">${icon('check')}<div>這份文件已由「${esc(si.signer || '')}」簽署完成，不需要再簽。<div class="sb-sub">簽署時間：${esc(t)}。如果要簽的是另一份，請選擇對方傳來的「待簽署」檔。</div></div></div><button type="button" class="ib outline" id="sbOther">選擇其他檔案</button>`;
+    else bar.innerHTML = `<div class="sb-msg">${icon('check')}<div>已由「${esc(si.signer || '')}」簽署　${esc(t)}<div class="sb-sub">${mine ? '簽署紀錄裡的檔案指紋，和你在這台電腦傳出的待簽署檔相符。' : '這台電腦（或這個版本的程式）沒有你傳出這份檔案的紀錄，無法比對。'}之後再修改、另存的檔案就不是原本的簽署版本。</div></div></div>`;
+    bar.hidden = false; const o = $('#sbOther'); if (o) o.onclick = () => $('#fileMain').click();
+  } else if (so && !S.sample) {
+    bar.className = 'sb-warn'; bar.innerHTML = `<div class="sb-msg">${icon('inkpen')}<div>這份檔案沒有需要簽署的地方。<div class="sb-sub">請確認對方傳的是檔名有「待簽署」的檔案。</div></div></div><button type="button" class="ib outline" id="sbOther">選擇其他檔案</button>`;
+    bar.hidden = false; $('#sbOther').onclick = () => $('#fileMain').click();
+  } else bar.hidden = true;
+}
+$('#slOpen').onclick = () => $('#fileMain').click();
+window.addEventListener('hashchange', () => { document.body.classList.toggle('signonly', SIGNONLY()); if (SIGNONLY() && S.mode !== 'view') setMode('view'); renderSignBar(); });
+if (SIGNONLY()) document.body.classList.add('signonly');
+
+async function sigFontsReady(text) {
+  const t = text || '王小明 Ab';
+  try { await Promise.race([Promise.all(['PDFSign CY', 'PDFSign WK', 'PDFSign DS'].map(f => document.fonts.load(`64px "${f}"`, t))), sleep(6000)]); } catch (e) {}
+}
+const SIG_STYLES = { cy: { fam: '"PDFSign CY","PDFSign WK",cursive', label: '手寫體' }, wk: { fam: '"PDFSign WK",serif', label: '楷書' }, ds: { fam: '"PDFSign DS","PDFSign WK",cursive', label: '英文草寫' } };
+const INK = '#1c2f73';
+function sigCanvas(name, style, px = 140) {
+  const fam = SIG_STYLES[style].fam, c = document.createElement('canvas'), x = c.getContext('2d'); x.font = `${px}px ${fam}`;
+  const m = x.measureText(name), asc = Math.max(m.actualBoundingBoxAscent || px * 0.8, px * 0.5), des = Math.max(m.actualBoundingBoxDescent || px * 0.2, px * 0.12), pad = px * 0.08, left = Math.max(0, m.actualBoundingBoxLeft || 0);
+  c.width = Math.ceil((m.actualBoundingBoxRight ? m.actualBoundingBoxRight + left : m.width) + pad * 2); c.height = Math.ceil(asc + des + pad * 2);
+  x.font = `${px}px ${fam}`; x.fillStyle = INK; x.textBaseline = 'alphabetic'; x.fillText(name, pad + left, pad + asc); return c;
+}
+function trimCanvas(src) {
+  const x = src.getContext('2d'), { width: w, height: h } = src, d = x.getImageData(0, 0, w, h).data; let x0 = w, y0 = h, x1 = -1, y1 = -1;
+  for (let y = 0; y < h; y += 2) for (let xx = 0; xx < w; xx += 2) if (d[(y * w + xx) * 4 + 3] > 20) { if (xx < x0) x0 = xx; if (xx > x1) x1 = xx; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  if (x1 < 0) return null; const p = 8, c = document.createElement('canvas'); c.width = x1 - x0 + p * 2; c.height = y1 - y0 + p * 2; c.getContext('2d').drawImage(src, -x0 + p, -y0 + p); return c;
+}
+// 手寫體（辰宇落雁體）只收約 4,800 個漢字，缺字會用楷書補上；找出這些字提醒簽署人
+function cyMissing(name) {
+  const chs = [...new Set([...name].filter(ch => /[^\s\x00-\x7f]/.test(ch)))]; if (!chs.length) return [];
+  const c = document.createElement('canvas'); c.width = c.height = 56; const x = c.getContext('2d', { willReadFrequently: true });
+  const px = (ch, fam) => { x.clearRect(0, 0, 56, 56); x.font = `44px ${fam}`; x.fillStyle = '#000'; x.fillText(ch, 4, 46); return x.getImageData(0, 0, 56, 56).data; };
+  return chs.filter(ch => { const a = px(ch, '"PDFSign CY","PDFSign WK"'), b = px(ch, '"PDFSign WK"'); for (let i = 3; i < a.length; i += 4) if (a[i] !== b[i]) return false; return true; });
+}
+async function openSign() {
+  if (!S.signReq || S.signReq.done || $('#modalBg')) return; commitText();
+  const fs = S.pages.flatMap(p => p.annots.filter(a => S.signReq.ids.has(a.id))), hasDate = fs.some(f => f.kind === 'date'), today = fmtDate(new Date());
+  const pr = modal({ title: '簽署文件', html: `<div class="sg-f"><label for="sgName">你的姓名</label><input id="sgName" type="text" autocomplete="name" enterkeyhint="done" maxlength="30" placeholder="例如：王小明"></div>
+    <div class="sg-f"><label id="sgStyleL">選一個簽名樣式</label><div class="sg-styles" id="sgStyles" role="radiogroup" aria-labelledby="sgStyleL"><p class="sg-note" style="grid-column:1/-1">簽名字型載入中…</p></div></div>
+    <p class="sg-fb" id="sgFb" hidden></p>
+    <div id="sgPadWrap" hidden><canvas class="sg-pad" id="sgPad" width="900" height="300" aria-label="手寫簽名區"></canvas><div class="sg-padrow"><span>用手指在框內寫下簽名</span><button type="button" class="ib outline" id="sgPadClear">清除重寫</button></div></div>
+    <p class="sg-note">會填入：${fieldCount(fs)}${hasDate ? `；日期為今天 ${today}` : ''}。</p>
+    <label class="sg-agree"><input type="checkbox" id="sgAgree"> 我已看過文件內容，同意以電子方式簽署本文件。</label><div class="sg-err" id="sgErr" role="alert"></div>`,
+    actions: [{ label: '取消', value: 0 }, { label: '簽署並下載', value: 1, primary: true }] });
+  const root = $('#modalBg'); root.querySelector('.modal').classList.add('sg-m');
+  let style = null, padDrawn = false, tmr, seq = 0, miss = [];
+  const nameIn = $('#sgName'), box = $('#sgStyles'), fb = $('#sgFb'); nameIn.value = lsGet('pdfdesk.signer', '') || '';
+  const showFb = () => { fb.hidden = !(miss.length && style === 'cy'); fb.textContent = miss.length ? `「${miss.join('')}」沒有手寫體字形，會用楷書顯示。介意的話請改選「楷書」或「自己手寫」。` : ''; };
+  const cards = () => {
+    if (!box.isConnected) return; const n = nameIn.value.trim() || '王小明', keys = ['cy', 'wk', ...(/[A-Za-z]/.test(n) ? ['ds'] : [])]; miss = cyMissing(n);
+    if (!style || (!keys.includes(style) && style !== 'hand')) style = miss.length ? 'wk' : 'cy';
+    box.innerHTML = keys.map(k => `<button type="button" class="sg-card" role="radio" data-s="${k}" aria-checked="${style === k}"><canvas></canvas><span>${SIG_STYLES[k].label}</span></button>`).join('') + `<button type="button" class="sg-card" role="radio" data-s="hand" aria-checked="${style === 'hand'}"><svg class="ic" viewBox="0 0 24 24" style="width:28px;height:28px;color:#5b6663"><path d="${ICONS.inkpen}"/></svg><span>自己手寫</span></button>`;
+    $$('.sg-card[data-s]', box).forEach(b => { const cv = b.querySelector('canvas'); if (!cv) return; const src = sigCanvas(n, b.dataset.s, 72); cv.width = src.width; cv.height = src.height; cv.getContext('2d').drawImage(src, 0, 0); });
+    $('#sgPadWrap').hidden = style !== 'hand'; showFb(); };
+  const refresh = async () => { const k = ++seq; await sigFontsReady(nameIn.value.trim() || '王小明'); if (k === seq) cards(); };
+  nameIn.addEventListener('input', () => { clearTimeout(tmr); tmr = setTimeout(refresh, 250); });
+  nameIn.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); nameIn.blur(); } });
+  box.addEventListener('click', e => { const b = e.target.closest('.sg-card'); if (!b) return; style = b.dataset.s; $$('.sg-card', box).forEach(x => x.setAttribute('aria-checked', x === b)); $('#sgPadWrap').hidden = style !== 'hand'; showFb(); $('#sgErr').textContent = ''; if (style === 'hand') setTimeout(() => $('#sgPadWrap').scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 30); });
+  const cv = $('#sgPad'), cx = cv.getContext('2d'); let down = false, last = null; cx.lineWidth = 6; cx.lineCap = cx.lineJoin = 'round'; cx.strokeStyle = INK;
+  const pos = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * cv.width / r.width, (e.clientY - r.top) * cv.height / r.height]; };
+  cv.addEventListener('pointerdown', e => { down = true; last = pos(e); try { cv.setPointerCapture(e.pointerId); } catch (err) {} e.preventDefault(); });
+  cv.addEventListener('pointermove', e => { if (!down) return; const q = pos(e); cx.beginPath(); cx.moveTo(last[0], last[1]); cx.lineTo(q[0], q[1]); cx.stroke(); last = q; padDrawn = true; $('#sgErr').textContent = ''; });
+  ['pointerup', 'pointercancel'].forEach(t => cv.addEventListener(t, () => down = false));
+  $('#sgPadClear').onclick = () => { cx.clearRect(0, 0, cv.width, cv.height); padDrawn = false; };
+  root.querySelector('[data-v="1"]').addEventListener('click', e => {
+    const err = !nameIn.value.trim() ? '請輸入你的姓名。' : !style ? '簽名字型還在載入，請稍候再按。' : style === 'hand' && !padDrawn ? '請先在框內寫下簽名，或改選上面的簽名樣式。' : !$('#sgAgree').checked ? '請勾選「我已看過文件內容，同意以電子方式簽署本文件」。' : '';
+    if (err) { e.stopPropagation(); $('#sgErr').textContent = err; const t = err.includes('姓名') ? nameIn : err.includes('勾選') ? $('#sgAgree') : err.includes('框內') ? cv : null; if (t) { t.scrollIntoView({ block: 'center' }); if (t !== nameIn || !matchMedia('(pointer:coarse)').matches) t.focus({ preventScroll: true }); } }
+  }, true);
+  [nameIn, $('#sgAgree')].forEach(el => el.addEventListener(el === nameIn ? 'input' : 'change', () => $('#sgErr').textContent = ''));
+  // 手機鍵盤彈出時，把對話框限制在看得到的範圍內
+  const vv = window.visualViewport, fit = () => { if (!root.isConnected) return; Object.assign(root.style, { top: vv.offsetTop + 'px', height: vv.height + 'px', bottom: 'auto' }); };
+  if (vv) { vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); }
+  if (!matchMedia('(pointer:coarse)').matches) setTimeout(() => nameIn.focus(), 50);
+  refresh();
+  const r = await pr; clearTimeout(tmr); seq++; if (vv) { vv.removeEventListener('resize', fit); vv.removeEventListener('scroll', fit); }
+  if (!r || !r.value) return;
+  const name = nameIn.value.trim(); lsSet('pdfdesk.signer', name);
+  busy(true, '產生簽名…'); if (style !== 'hand') await sigFontsReady(name);
+  const sc = style === 'hand' ? trimCanvas(cv) : trimCanvas(sigCanvas(name, style, 160)); if (!sc) { busy(false); return toast('簽名產生失敗，請再試一次。'); }
+  await applySignature(name, style, sc);
+}
+async function applySignature(name, style, sc) {
+  busy(true, '簽署中…');
+  try {
+    const bytes = await canvasBytes(sc), aid = uid(); S.assets.set(aid, { bytes, png: true, url: URL.createObjectURL(new Blob([bytes], { type: 'image/png' })) });
+    const now = new Date(), today = fmtDate(now), ratio = sc.width / sc.height;
+    S.pages.forEach(p => { p.annots = p.annots.flatMap(a => {
+      if (!S.signReq.ids.has(a.id)) return [a];
+      if (a.kind === 'sig') { let h = a.h * 1.05, w = h * ratio; if (w > a.w) { w = a.w; h = w / ratio; } return [{ id: uid(), type: 'image', asset: aid, x: a.x + 2, y: a.y + a.h - h + Math.min(4, a.h * 0.12), w, h, rot: 0 }]; }
+      const text = a.kind === 'name' ? name : today; let size = Math.min(a.h * 0.6, 14); const t = { id: uid(), type: 'text', text, size, color: '#1a1a1a', bold: false, font: 'sans', rot: 0 };
+      while (measure(t).w > a.w - 4 && t.size > 5) t.size -= 0.5; Object.assign(t, { x: a.x + 2, y: a.y + a.h - t.size * LH }); return [t];
+    }); });
+    S.pages.forEach(renderAnnots); refreshThumbSvgs();
+    const src = S.signReq.src, meta = S.signReq.meta, pendingHash = await sha256(src.orig), fs = meta.fields;
+    const sinfo = { v: 1, id: meta.id, title: meta.title, signer: name, time: now.toISOString(), tzOffset: -now.getTimezoneOffset(), method: style === 'hand' ? 'hand' : 'typed', pendingHash, fields: fs.length };
+    const extra = { info: { PDFDeskSigned: JSON.stringify(sinfo) } };
+    if (meta.record) extra.appendPages = [await recordPage(meta, sinfo, sc, now)];
+    let out = await buildPdf(S.pages, extra), locked = false;
+    if (meta.lock) { try { busy(true, '鎖定文件…'); const X = await loadX(), d = await X.PDFDocument.load(out, { updateMetadata: false }), pw = [...crypto.getRandomValues(new Uint8Array(18))].map(b => b.toString(16).padStart(2, '0')).join('');
+      d.encrypt({ userPassword: '', ownerPassword: pw, permissions: { printing: 'highResolution', modifying: false, copying: true, annotating: false, fillingForms: false, contentAccessibility: true, documentAssembly: false } }); out = await d.save(); locked = true; } catch (e) { console.error(e); toast('無法鎖定文件（可能是網路問題），已改存未鎖定的版本。'); } }
+    busy(false); const outName = safeName(S.fileName).replace(/-?待簽署$/, '') + '-已簽署.pdf';
+    S.signReq.done = true; S.signReq.outBytes = out; S.signReq.outName = outName; record(); S.saved = S.undo[S.undo.length - 1];
+    S.pages.forEach(renderAnnots); renderSignBar();
+    S.signReq.saveOk = await saveBlob(new Blob([out], { type: 'application/pdf' }), outName); renderSignBar();
+  } catch (e) { console.error(e); busy(false); toast('簽署時發生錯誤，請再試一次。'); }
+}
+async function recordPage(meta, si, sc, now) {
+  const W = A4.w, H = A4.h, k = 2.4, c = document.createElement('canvas'); c.width = Math.round(W * k); c.height = Math.round(H * k);
+  const x = c.getContext('2d'); x.scale(k, k); x.fillStyle = '#fff'; x.fillRect(0, 0, W, H);
+  await Promise.race([document.fonts.load(`700 20px ${FONTS.sans}`, '電子簽署紀錄文件名稱編號待簽署檔指紋簽署人時間處數方式聲明'), sleep(2500)]).catch(() => {});
+  x.fillStyle = '#0b6b62'; x.fillRect(56, 62, 4, 34); x.fillStyle = '#16201e'; x.font = `700 22px ${FONTS.sans}`; x.fillText('電子簽署紀錄', 70, 88);
+  x.font = `400 10px ${FONTS.sans}`; x.fillStyle = '#56635f'; x.fillText('Electronic Signature Record', 70, 104);
+  const rows = [['文件名稱', meta.title || ''], ['文件編號', meta.id], ['待簽署檔指紋', 'SHA-256 ' + si.pendingHash.slice(0, 32)], ['', si.pendingHash.slice(32)], ['簽署人', si.signer], ['簽署時間', fmtTime(now)], ['簽署內容', fieldCount(meta.fields)], ['簽署方式', si.method === 'hand' ? '手寫簽名' : '輸入姓名產生簽名'], ['聲明', '簽署人已勾選「我已看過文件內容，同意以電子方式簽署本文件」。']];
+  let y = 140; x.strokeStyle = '#d3dad8'; x.lineWidth = 0.6;
+  for (const [ri, [a, b]] of rows.entries()) { if (a) { x.beginPath(); x.moveTo(56, y - 14); x.lineTo(W - 56, y - 14); x.stroke(); } x.font = `700 10.5px ${FONTS.sans}`; x.fillStyle = '#56635f'; x.fillText(a, 60, y); x.font = `400 10.5px ${FONTS.sans}`; x.fillStyle = '#16201e'; let v = b; const mw = W - 56 - 154; if (x.measureText(v).width > mw) { while (v.length > 1 && x.measureText(v + '…').width > mw) v = v.slice(0, -1); v += '…'; } x.fillText(v, a ? 150 : 150 + x.measureText('SHA-256 ').width, y); y += rows[ri + 1] && !rows[ri + 1][0] ? 15 : a ? 26 : 22; }
+  x.beginPath(); x.moveTo(56, y - 14); x.lineTo(W - 56, y - 14); x.stroke();
+  const sh = 46, sw = Math.min(200, sh * sc.width / sc.height); x.font = `700 10.5px ${FONTS.sans}`; x.fillStyle = '#56635f'; x.fillText('簽名', 60, y + 8); x.drawImage(sc, 150, y - 10, sw, sw * sc.height / sc.width);
+  y += 70; x.font = `400 9px ${FONTS.sans}`; x.fillStyle = '#7a8683';
+  ['本紀錄由「PDF 工作檯」在簽署人的裝置上產生，未經第三方驗證。', '「待簽署檔指紋」可用來比對：簽署人使用的待簽署檔，是否與發送者傳出的檔案完全相同。', '簽署時間取自簽署人裝置的時鐘。'].forEach((l, i) => x.fillText(l, 60, y + i * 15));
+  return { bytes: await canvasBytes(c), w: W, h: H };
+}
+window.__pdfApp = Object.assign(window.__pdfApp || {}, { exportForSigning, openSign, setupSign, applySignature, sigCanvas, trimCanvas });
+
+/* ---------- 啟動 ---------- */
+(async () => {
+  if (window.innerWidth <= 760) document.body.classList.add('side-closed');
+  if (!window.pdfjsLib || !window.PDFLib) { $('#pages').innerHTML = '<p style="padding:40px;color:var(--ink-2)">無法載入 PDF 元件，請確認網路連線後重新整理。</p>'; return; }
+  busy(true, '準備中…');
+  let first = null; if (DESKTOP) { try { first = await DK.ready(); } catch (e) {} }
+  try { if (!(first && first.data && await openMain(new File([first.data], first.name, { type: typeOf(first.name) }), first.path))) { await makeSample(); S.undo = [snapshot()]; S.saved = S.undo[0]; S.scale = initialScale(); refreshStructure(); syncZoom(); syncHistory(); } }
+  catch (e) { console.error(e); toast('啟動時發生錯誤，請重新整理頁面。'); }
+  busy(false);
+  if (DESKTOP) setTimeout(async () => {
+    let asked = false; try { asked = localStorage.getItem('pdfdesk.assocAsked') === '1'; localStorage.setItem('pdfdesk.assocAsked', '1'); } catch (e) {}
+    if (asked) return; const st = await assocState(); if (!st.supported || st.isDefault) return;
+    const r = await modal({ title: '用 PDF 工作檯開啟 PDF 檔？', html: '<p>設定後，在檔案總管點兩下 PDF 就會用 PDF 工作檯開啟。之後也可以在右上角「設定」裡更改。</p>', actions: [{ label: '以後再說', value: 0 }, { label: '設為預設程式', value: 1, primary: true }] });
+    if (r && r.value) makeDefault();
+  }, 900);
+  renderSignBar();
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { S.pages.forEach(renderAnnots); refreshDocOv(); });
+})();
+})();
+</script>
+</body>
+</html>
