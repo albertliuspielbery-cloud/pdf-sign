@@ -6,7 +6,6 @@
 <title>PDF 文件簽署</title>
 <meta name="robots" content="noindex">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
-<link href="fonts/sign-fonts.css" rel="stylesheet">
 <style>
 :root{
   /* 版面：頂列（檔名／模式／存檔）→ 工具列 → 左縮圖＋中央頁面；手機時工具列移到底部 */
@@ -312,27 +311,30 @@ body:not([data-mode="edit"]) svg.ann .fld-sign{pointer-events:all;cursor:pointer
 #signBar .sb-sub{color:var(--ink-2);font-size:12.5px}
 #signBar .ib{height:36px}
 #signBar.sb-warn{background:color-mix(in srgb,var(--danger) 10%,var(--surface))}
-#signLanding{position:absolute;inset:0;z-index:20;background:var(--canvas);display:flex;align-items:center;justify-content:center;padding:20px}
+#signLanding{position:absolute;inset:0;z-index:20;background:var(--canvas);display:flex;padding:20px;overflow-y:auto;-webkit-overflow-scrolling:touch}
 #signLanding[hidden]{display:none}
-.sl-card{background:var(--surface);border-radius:16px;padding:28px 24px;max-width:420px;width:100%;text-align:center;box-shadow:0 6px 24px var(--shadow)}
+.sl-card{background:var(--surface);border-radius:16px;padding:28px 24px;max-width:440px;width:100%;margin:auto;text-align:center;box-shadow:0 6px 24px var(--shadow)}
 .sl-card h2{font-family:var(--font-display);font-size:22px;margin:8px 0 10px}
 .sl-card p{color:var(--ink-2);margin:0 0 18px;line-height:1.65}
 .sl-card .ib{height:46px;padding:0 26px;font-size:16px}
-.sl-card .sl-hint{font-size:12.5px;margin:16px 0 0}
 .sl-ic{width:40px;height:40px;color:var(--accent)}
-body.signonly .modes,body.signonly .toolbar,body.signonly .propbar,body.signonly #side,body.signonly #scrim,body.signonly #btnSide,body.signonly #btnUndo,body.signonly #btnRedo,body.signonly #btnSave,body.signonly #btnSaveOpt,body.signonly #btnPrint,body.signonly #btnSettings{display:none!important}
+body.signonly .modes,body.signonly .toolbar,body.signonly .propbar,body.signonly #side,body.signonly #scrim,body.signonly #btnSide,body.signonly #btnUndo,body.signonly #btnRedo,body.signonly #btnSave,body.signonly #btnReqSign,body.signonly #btnSaveOpt,body.signonly #btnPrint,body.signonly #btnSettings{display:none!important}
 body.signonly #fileName{pointer-events:none}
 .sg-f{display:flex;flex-direction:column;gap:6px;margin:0 0 14px}
 .sg-f label{font-size:13px;color:var(--ink-2);font-weight:500}
 .sg-f input{height:42px;border:1px solid var(--line);border-radius:8px;padding:0 12px;font-size:16px;background:var(--surface);color:var(--ink)}
-.sg-styles{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 14px}
-.sg-card{border:1.5px solid var(--line);border-radius:10px;background:#fff;padding:6px;display:flex;flex-direction:column;align-items:center;gap:2px;min-height:86px;justify-content:center}
-.sg-card[aria-checked="true"]{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
-.sg-fb{font-size:12.5px;color:var(--ink-2);margin:-6px 0 12px}
-.sg-card canvas{max-width:100%;height:56px}
-.sg-card span{font-size:11.5px;color:#5b6663}
-.sg-pad{display:block;width:100%;aspect-ratio:3/1;background:#fff;border:1px dashed var(--line);border-radius:8px;touch-action:none;cursor:crosshair}
-.sg-padrow{display:flex;justify-content:space-between;align-items:center;margin:6px 0 12px;font-size:12.5px;color:var(--ink-2)}
+.sg-padbox{position:relative;height:clamp(140px,min(44vw,34vh),220px);background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.sg-padbox::after{content:"";position:absolute;left:7%;right:7%;bottom:24%;border-bottom:1.5px dashed #c5cdcb;pointer-events:none}
+.sg-pad{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;position:relative;z-index:1}
+.sg-ph{position:absolute;left:0;right:0;bottom:calc(24% + 8px);text-align:center;font-size:14px;color:#9aa5a2;pointer-events:none}
+.sg-padrow{display:flex;justify-content:flex-end;align-items:center;gap:8px;margin:2px 0 0}
+#modalBg.sg-bg .modal.sg-m{width:min(520px,100%)}
+@media (max-width:760px){#modalBg.sg-bg{padding:8px}#modalBg.sg-bg .modal.sg-m{padding:16px 12px 0;max-height:96%}#modalBg.sg-bg .modal.sg-m .mact{margin:12px -12px 0;padding:12px 12px 14px}}
+.sg-big{position:fixed;left:0;top:0;z-index:85;transform-origin:0 0;background:var(--surface);display:flex;flex-direction:column;gap:10px;padding:12px max(14px,env(safe-area-inset-right)) 12px max(14px,env(safe-area-inset-left));touch-action:none;overscroll-behavior:contain}
+.sg-big .sg-padbox{flex:1;height:auto;min-height:0}
+.sg-bighead{font-weight:700;font-size:15px;color:var(--ink);text-align:center}
+.sg-bigrow{display:flex;align-items:center;justify-content:flex-end;gap:8px}
+.sg-bigrow .sg-err{flex:1;margin:0}
 .sg-agree{display:flex;gap:10px;align-items:flex-start;font-size:13.5px;line-height:1.55;margin:4px 0 0;cursor:pointer}
 .sg-agree input{width:20px;height:20px;flex:none;margin:1px 0 0;accent-color:var(--accent)}
 .sg-err{color:var(--danger);font-size:12.5px;min-height:1em;margin:8px 0 0}
@@ -342,10 +344,45 @@ body.signonly #fileName{pointer-events:none}
 .modal.sg-m .mact{position:sticky;bottom:0;background:var(--surface);margin:12px -20px 0;padding:12px 20px 16px;border-top:1px solid var(--line)}
 @media (max-width:760px){.modal.sg-m .mact{margin:12px -16px 0;padding:12px 16px 14px}}
 body.sl-on #fileName,body.sl-on #docMeta{visibility:hidden}
-.sl-card .sl-hint b{color:var(--ink);font-weight:600}
+.sl-help{text-align:left;font-size:13.5px;line-height:1.6;color:var(--ink);margin:18px 0 0}
+.sl-help:empty{display:none}
+.sl-help p{margin:0 0 8px;color:var(--ink-2);line-height:1.6}
+.sl-help b{font-weight:600;color:var(--ink)}
+.sl-desk{font-size:12.5px;text-align:center}
+.sl-warn{text-align:left;background:color-mix(in srgb,var(--danger) 9%,var(--surface));border:1px solid color-mix(in srgb,var(--danger) 30%,var(--surface));border-radius:10px;padding:10px 12px;margin:0 0 12px;font-size:13px}
+.sl-warn p{color:var(--ink);margin:0 0 8px}.sl-warn p:last-child{margin:0}
+.sl-warn .ib{height:36px;font-size:13.5px;padding:0 14px;text-decoration:none;display:inline-flex;align-items:center}
+.sl-d{border-top:1px solid var(--line)}
+.sl-d:last-child{border-bottom:1px solid var(--line)}
+.sl-d summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:46px;padding:8px 2px;font-weight:600;font-size:14px;color:var(--ink)}
+.sl-d summary::-webkit-details-marker{display:none}
+.sl-d summary::after{content:'';flex:none;width:8px;height:8px;border:solid var(--ink-2);border-width:0 2px 2px 0;transform:rotate(45deg);margin:-4px 4px 0 0;transition:transform .15s}
+.sl-d[open] summary::after{transform:rotate(-135deg);margin-top:4px}
+.sl-d>div{padding:0 2px 14px}
+.sl-tabs{display:flex;gap:4px;background:var(--surface-2);border-radius:9px;padding:3px;margin:0 0 10px}
+.sl-tabs button{flex:1;height:34px;border:0;border-radius:7px;background:none;color:var(--ink-2);font-size:13.5px;font-weight:600;cursor:pointer}
+.sl-tabs button[aria-selected="true"]{background:var(--surface);color:var(--accent);box-shadow:0 1px 3px var(--shadow)}
+.sl-pane h4{font-size:13px;margin:12px 0 4px;color:var(--ink)}
+.sl-pane h4:first-child{margin-top:4px}
+.sl-pane ol,.sl-pane ul{margin:0;padding-left:20px}
+.sl-pane li{margin:3px 0}
+.sl-pane .sl-note{font-size:12.5px;margin:10px 0 0}
+#signBar .sb-link{border:0;background:none;padding:0;margin-left:4px;font:inherit;color:var(--accent);text-decoration:underline;cursor:pointer;white-space:nowrap}
+@media (max-width:400px){.sl-card{padding:20px 16px}.sl-card h2{font-size:20px;margin:4px 0 8px}.sl-ic{width:34px;height:34px}#signLanding{padding:12px}}
 #signBar .sb-sub b{color:var(--ink);font-weight:600}
+#signBar .sb-sub .sb-line{display:block;margin-top:4px;color:#9a3412}
 #btnLang{width:auto;min-width:36px;padding:0 8px;font-size:12.5px;font-weight:600;letter-spacing:.02em}
 .sg-steps{margin:0 0 10px;padding-left:20px;color:var(--ink);line-height:1.7;font-size:13.5px}
+/* 頂列「匯出待簽署檔」：文件裡有簽署欄位才出現，用和待簽欄位相同的黃色，比一般按鈕醒目 */
+#btnReqSign{background:#ffe9a3;border:1px solid #d9a300;color:#4d3800;font-weight:700}
+#btnReqSign:hover{background:#ffdf7a}
+#btnReqSign .t2{display:none}
+#btnReqSign.pulse{animation:rsPulse 1s ease-out 2}
+@keyframes rsPulse{0%{box-shadow:0 0 0 0 rgba(217,163,0,.6)}100%{box-shadow:0 0 0 10px rgba(217,163,0,0)}}
+@media (max-width:1000px){#btnReqSign .t{display:none}#btnReqSign .t2{display:inline}}
+@media (max-width:760px){#btnReqSign{padding:0 8px;gap:4px}#btnReqSign .t2{font-size:13px}}
+@media (max-width:379px){#btnReqSign .t2{display:none}}
+@media (max-width:900px){html[lang="en"] #btnReqSign .t2{display:none}}
 /* 英文介面：字比較長，以下只影響英文版的版面 */
 html[lang="en"] #docMeta{white-space:nowrap;min-width:0;overflow:hidden}
 html[lang="en"] #docMeta .tag{min-width:0;overflow:hidden;text-overflow:ellipsis}
@@ -354,7 +391,7 @@ html[lang="en"] .mact{flex-wrap:wrap}
 @media (min-width:761px) and (max-width:880px){html[lang="en"] .ib .t{display:none}}
 @media (max-width:760px){html[lang="en"] .hint{min-width:min(230px,60vw)}html[lang="en"] .mact .ib{min-width:max-content}}
 @media (max-width:359px){html[lang="en"] #btnSave .ic{display:none}}
-@media (prefers-reduced-motion:reduce){.page.flash{animation:none}.toolbar::before,.toolbar::after,.propbar::before,.propbar::after{transition:none}}
+@media (prefers-reduced-motion:reduce){.page.flash{animation:none}#btnReqSign.pulse{animation:none}.toolbar::before,.toolbar::after,.propbar::before,.propbar::after{transition:none}}
 </style>
 </head>
 <body data-mode="view">
@@ -377,6 +414,7 @@ html[lang="en"] .mact{flex-wrap:wrap}
       <button class="ib outline" id="btnPrint" title="列印 (Ctrl+P)" aria-label="列印" hidden><svg class="ic" data-i="print"></svg><span class="t">列印</span></button>
       <button class="ib" id="btnLang"><span class="lang-t">EN</span></button>
       <button class="ib" id="btnSettings" title="設定" aria-label="設定" hidden><svg class="ic" data-i="gear"></svg></button>
+      <button class="ib" id="btnReqSign" title="匯出給對方簽署的檔案" aria-label="匯出待簽署檔" hidden><svg class="ic" data-i="send"></svg><span class="t">匯出待簽署檔</span><span class="t2">待簽署</span></button>
       <button class="ib primary" id="btnSave" title="下載 PDF (Ctrl+S)" aria-label="下載 PDF"><svg class="ic" data-i="download"></svg><span>下載</span></button>
       <button class="ib outline" id="btnSaveOpt" title="下載選項：壓縮、加上密碼" aria-label="下載選項：壓縮、加上密碼"><svg class="ic" data-i="down"></svg></button>
     </div>
@@ -474,7 +512,7 @@ html[lang="en"] .mact{flex-wrap:wrap}
     <div id="scrim"></div>
     <section id="viewer" aria-label="文件頁面"><div id="pages"></div></section>
     <section id="organizer" aria-label="頁面組織"><div id="grid" role="listbox" aria-multiselectable="true" aria-label="所有頁面"></div></section>
-    <div id="signLanding" hidden><div class="sl-card"><svg class="ic sl-ic" data-i="inkpen"></svg><h2>簽署 PDF 文件</h2><p>請選擇對方傳給你、需要簽署的 PDF 檔。檔案只在你的裝置上處理，不會上傳到任何地方。</p><button type="button" class="ib primary" id="slOpen">選擇 PDF 檔</button><p class="sl-hint">用手機的話：先在 LINE 或 Email 把檔案<b>儲存到手機</b>（iPhone 選「儲存到檔案」），再按上面的按鈕選取。<br>如果在 LINE 裡打開這個網頁，按了沒反應或無法下載，請點右上角選單，改用 <b>Safari</b> 或 <b>Chrome</b> 開啟。</p></div></div>
+    <div id="signLanding" hidden><div class="sl-card"><svg class="ic sl-ic" data-i="inkpen"></svg><h2>簽署 PDF 文件</h2><p>請選擇對方傳給你、需要簽署的 PDF 檔。檔案只在你的裝置上處理，不會上傳到任何地方。</p><button type="button" class="ib primary" id="slOpen">選擇 PDF 檔</button><div id="slHelp" class="sl-help"></div></div></div>
     <div id="drop" hidden>放開即可開啟檔案</div>
   </main>
 </div>
@@ -634,6 +672,7 @@ const I18N = {
   '日期': 'Date',
   '匯出給對方簽署的檔案': 'Export a file for others to sign',
   '匯出待簽署檔': 'Export for Signing',
+  '待簽署': 'For Signing',
   '換成另一張圖片，位置不變': 'Replace with another image in the same position',
   '替換圖片': 'Replace Image',
   '複製這個物件': 'Duplicate this object',
@@ -682,12 +721,7 @@ const I18N = {
   '簽署 PDF 文件': 'Sign a PDF',
   '請選擇對方傳給你、需要簽署的 PDF 檔。檔案只在你的裝置上處理，不會上傳到任何地方。': 'Choose the PDF you were sent to sign. The file is processed only on your device and is never uploaded.',
   '選擇 PDF 檔': 'Choose PDF',
-  '用手機的話：先在 LINE 或 Email 把檔案': 'On a phone: in LINE or email, first ',
-  '儲存到手機': 'save the file to your phone',
-  '（iPhone 選「儲存到檔案」），再按上面的按鈕選取。': ' (on iPhone, choose "Save to Files"), then tap the button above to select it.',
-  '如果在 LINE 裡打開這個網頁，按了沒反應或無法下載，請點右上角選單，改用': 'If you opened this page in LINE and the button does nothing or downloads fail, tap the menu at the top right and use',
-  '或': 'or',
-  '開啟。': 'to open it.',
+  // 「怎麼把檔案存到手機／怎麼傳回」說明由 JS（renderSignHelp）以 T() 產生
   // 列印預覽（#pp）
   '印表機': 'Printer',
   '讀取中…': 'Loading…',
@@ -894,7 +928,7 @@ async function blankSource(w, h) { const d = await PDFLib.PDFDocument.create(); 
 const snapshot = () => JSON.stringify({ pages: S.pages, doc: S.doc });
 const structKey = () => S.pages.map(p => p.id + ':' + p.rot).join(',');
 function record() { S.undo.push(snapshot()); if (S.undo.length > 120) S.undo.shift(); S.redo = []; syncHistory(); refreshThumbSvgs(); }
-function syncHistory() { $('#btnUndo').disabled = S.undo.length < 2; $('#btnRedo').disabled = !S.redo.length; }
+function syncHistory() { $('#btnUndo').disabled = S.undo.length < 2; $('#btnRedo').disabled = !S.redo.length; syncReqSign(); }
 function restore(json) {
   const before = structKey(); const st = JSON.parse(json); S.pages = st.pages; S.doc = st.doc; S.sel = null; S.orgSel.clear();
   if (structKey() === before) { S.pages.forEach(renderAnnots); refreshDocOv(); refreshThumbSvgs(); if (S.mode === 'org') buildOrg(); } else refreshStructure();
@@ -1614,6 +1648,7 @@ async function buildPdf(list, extra = {}) {
     const [pg] = await out.copyPages(sd, [p.idx]); out.addPage(pg); pg.setRotation(L.degrees((i.rot0 + p.rot) % 360));
     // 待簽署檔裡「點這裡線上簽署」的連結與提示只給簽署前用，任何重新輸出（含簽好的檔）都拿掉
     try { dropSignLinks(out.context, pg.node); } catch (e) { console.error(e); }
+    pg.node.delete(L.PDFName.of('PDFDeskFields'));   // 待簽署檔裡欄位圖形的記號（見下方），重新輸出時線條照留、記號拿掉
     const d = dispSize(p), hasOv = S.doc.num.on || (S.doc.wm.on && S.doc.wm.text); if (!p.annots.length && !hasOv) continue;
     if (hasOv) {
       const jp = await src.doc.getPage(p.idx + 1), Td = jp.getViewport({ scale: 1, rotation: (i.rot0 + p.rot) % 360 }).transform;
@@ -1626,7 +1661,8 @@ async function buildPdf(list, extra = {}) {
     if (!p.annots.length) continue; const H = i.H, filled = p.annots.filter(a => a.frect).map(a => a.frect);
     if (filled.length) { try { const an = pg.node.Annots(); if (an) for (let j = an.size() - 1; j >= 0; j--) { const wd = an.lookup(j); if (!(wd instanceof L.PDFDict) || wd.get(L.PDFName.of('Subtype')) !== L.PDFName.of('Widget')) continue; const ra = wd.lookup(L.PDFName.of('Rect')), r = [0, 1, 2, 3].map(q => ra.lookup(q).asNumber()), n = [Math.min(r[0], r[2]), Math.min(r[1], r[3]), Math.max(r[0], r[2]), Math.max(r[1], r[3])]; if (filled.some(fr => fr.every((v, q) => Math.abs(v - n[q]) < 0.6))) an.remove(j); } } catch (e) { console.error(e); } }
     pg.pushOperators(L.pushGraphicsState(), L.concatTransformationMatrix(...spaceMatrix(i.T, H)), L.setLineJoin(L.LineJoinStyle.Round));
-    for (const a of p.annots.flatMap(a => a.type === 'field' ? fieldParts(a) : [a])) {
+    const sepF = !!extra.signLink && p.annots.some(a => a.type === 'field');   // 待簽署檔：欄位的線條另外放一段內容，寄件人之後可拿掉重新調整
+    for (const a of p.annots.flatMap(a => a.type === 'field' ? (sepF ? [] : fieldParts(a)) : [a])) {
       const col = a.color && a.type !== 'whiteout' ? hex(a.color) : null;
       if (a.type === 'rect') pg.drawRectangle({ x: a.x, y: H - a.y - a.h, width: a.w, height: a.h, borderColor: col, borderWidth: a.stroke, color: a.fill ? col : undefined, opacity: a.fill ? 0.22 : undefined });
       else if (a.type === 'ellipse') pg.drawEllipse({ x: a.x + a.w / 2, y: H - a.y - a.h / 2, xScale: a.w / 2, yScale: a.h / 2, borderColor: col, borderWidth: a.stroke, color: a.fill ? col : undefined, opacity: a.fill ? 0.22 : undefined });
@@ -1639,6 +1675,15 @@ async function buildPdf(list, extra = {}) {
       else if (a.type === 'image') { if (a.bg) pg.drawRectangle({ x: a.bg.x, y: H - a.bg.y - a.bg.h, width: a.bg.w, height: a.bg.h, color: hex(a.bg.color) }); const as = S.assets.get(a.asset); if (!as) continue; if (!imgs.has(a.asset)) imgs.set(a.asset, as.png ? await out.embedPng(as.bytes) : await out.embedJpg(as.bytes)); const o = rotv(0, a.h, a.rot || 0); pg.drawImage(imgs.get(a.asset), { x: a.x + o[0], y: H - a.y - o[1], width: a.w, height: a.h, rotate: L.degrees(-(a.rot || 0)) }); }
     }
     pg.pushOperators(L.popGraphicsState());
+    if (sepF) {
+      pg.getContentStream(false); pg.node.set(L.PDFName.of('PDFDeskFields'), pg.contentStreamRef);
+      pg.pushOperators(L.pushGraphicsState(), L.concatTransformationMatrix(...spaceMatrix(i.T, H)));
+      for (const a of p.annots.filter(a => a.type === 'field').flatMap(fieldParts)) {
+        if (a.type === 'line') pg.drawLine({ start: { x: a.x1, y: H - a.y1 }, end: { x: a.x2, y: H - a.y2 }, thickness: a.stroke, color: hex(a.color), lineCap: L.LineCapStyle.Round });
+        else { const r = await rasterText(a), im = await out.embedPng(r.bytes), o = rotv(0, r.h, a.rot || 0); pg.drawImage(im, { x: a.x + o[0], y: H - a.y - o[1], width: r.w, height: r.h, rotate: L.degrees(-(a.rot || 0)) }); }
+      }
+      pg.pushOperators(L.popGraphicsState());
+    }
     if (extra.signLink) for (const a of p.annots) if (a.type === 'field') await addSignLink(out, pg, a, spaceMatrix(i.T, H), H, extra.signLink);
   }
   for (const ap of extra.appendPages || []) { const im = await out.embedPng(ap.bytes); out.addPage([ap.w, ap.h]).drawImage(im, { x: 0, y: 0, width: ap.w, height: ap.h }); }
@@ -1661,7 +1706,7 @@ async function dkSave(blob, filename, { saveAs = true, adopt = false } = {}) {
     toast(r.backup ? T(`已儲存「${r.name}」，原檔已備份`, `Saved "${r.name}". The original was backed up.`) : T(`已儲存「${r.name}」`, `Saved "${r.name}".`)); return true;
   } catch (e) { toast(String(e && e.message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '') || T('儲存失敗，請再試一次。', "Couldn't save. Please try again.")); return false; }
 }
-window.__pdfApp = Object.assign(window.__pdfApp || {}, { saveNow: () => exportPdf(S.pages, S.fileName, false),
+window.__pdfApp = Object.assign(window.__pdfApp || {}, { saveNow: () => saveMain(),
   // 關閉視窗前由主程式呼叫：先把正在輸入的文字與微調確定下來，再判斷有沒有未儲存的修改
   isDirty: () => { try { flushNudge(); commitText(); } catch (e) {} return S.undo[S.undo.length - 1] !== S.saved; } });
 const safeName = n => (n || T('文件', 'document')).replace(/\.pdf$/i, '').replace(/[\\/:*?"<>|]/g, '_');
@@ -1736,7 +1781,7 @@ new MutationObserver(() => $('#btnSide').setAttribute('aria-expanded', !document
 $('#btnUndo').onclick = undo; $('#btnRedo').onclick = redo;
 $('#btnOpen').onclick = () => $('#fileMain').click();
 $('#fileMain').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) openMain(f); });
-$('#btnSave').onclick = () => exportPdf(S.pages, S.fileName, false);
+$('#btnSave').onclick = () => saveMain();
 async function compressPdf(bytes, dpi, q) {
   const doc = await pdfjsLib.getDocument(pdfOpts(bytes)).promise, out = await PDFLib.PDFDocument.create();
   try { for (let i = 1; i <= doc.numPages; i++) {
@@ -1748,13 +1793,13 @@ async function compressPdf(bytes, dpi, q) {
 }
 const mb = n => (n / 1048576).toFixed(n < 1048576 ? 2 : 1) + ' MB';
 $('#btnSaveOpt').onclick = async () => {
-  flushNudge(); commitText();
-  const r = await modal({ title: DESKTOP ? T('另存新檔', 'Save As') : T('下載選項', 'Download Options'), html: `<div class="field"><label for="dzOn">${T('壓縮檔案大小', 'Reduce file size')}</label><input type="checkbox" id="dzOn"></div>
+  flushNudge(); commitText(); const nf = myFieldCount();
+  const r = await modal({ title: DESKTOP ? T('另存新檔', 'Save As') : T('下載選項', 'Download Options'), html: (nf ? `<p class="sg-note">${T(`這份文件有 ${nf} 個簽署欄位，${SAVEW}後會變成一般的簽名線，對方無法線上簽署。要給對方簽，請按「匯出待簽署檔」。`, `This document has ${plural(nf, 'signing field')}. They become plain signature lines in a regular ${SAVEW.toLowerCase()} and can't be signed online. To have someone sign it, ${matchMedia('(pointer:coarse)').matches ? 'tap' : 'click'} "Export for Signing".`)}</p>` : '') + `<div class="field"><label for="dzOn">${T('壓縮檔案大小', 'Reduce file size')}</label><input type="checkbox" id="dzOn"></div>
     <div class="field"><label for="dzQ">${T('壓縮程度', 'Compression')}</label><select id="dzQ"><option value="150,0.8">${T('清晰（適合列印）', 'High Quality (for printing)')}</option><option value="110,0.72" selected>${T('一般（適合傳送）', 'Standard (for sharing)')}</option><option value="80,0.6">${T('最小（僅供瀏覽）', 'Smallest (for viewing only)')}</option></select></div>
     <p style="font-size:12.5px">${T('壓縮會把每一頁轉成圖片，檔案變小，但文字之後無法選取或搜尋。對掃描檔最有效；原本就很小的文字檔可能反而變大。', 'Compression turns each page into an image. The file gets smaller, but its text can no longer be selected or searched. Works best on scanned documents; small text-based files may even get larger.')}</p>
     <div class="field"><label for="dzPw">${T('加上開啟密碼', 'Password to open')}</label><input type="password" id="dzPw" autocomplete="new-password" placeholder="${T('不設密碼就留空', 'Leave blank for no password')}"></div>
-    <div class="field"><label for="dzPw2">${T('再輸入一次', 'Confirm password')}</label><input type="password" id="dzPw2" autocomplete="new-password"></div>`, actions: [{ label: T('取消', 'Cancel'), value: 0 }, { label: DESKTOP ? T('選擇位置並儲存', 'Save…') : T('下載', 'Download'), value: 1, primary: true }] });
-  if (!r || !r.value) return; const q = k => r.root.querySelector(k), zip = q('#dzOn').checked, pw = q('#dzPw').value, cfg = q('#dzQ').value.split(',').map(Number);
+    <div class="field"><label for="dzPw2">${T('再輸入一次', 'Confirm password')}</label><input type="password" id="dzPw2" autocomplete="new-password"></div>`, actions: [{ label: T('取消', 'Cancel'), value: 0 }, ...(nf ? [{ label: T('匯出待簽署檔', 'Export for Signing'), value: 2 }] : []), { label: DESKTOP ? T('選擇位置並儲存', 'Save…') : T('下載', 'Download'), value: 1, primary: true }] });
+  if (!r || !r.value) return; if (r.value === 2) return exportForSigning(); const q = k => r.root.querySelector(k), zip = q('#dzOn').checked, pw = q('#dzPw').value, cfg = q('#dzQ').value.split(',').map(Number);
   if (pw && pw !== q('#dzPw2').value) return toast(T('兩次輸入的密碼不一樣，請重新設定。', "The passwords don't match. Please enter them again."));
   if (!zip && !pw) return exportPdf(S.pages, S.fileName, true);
   busy(true, T('產生 PDF 中…', 'Creating PDF…')); let bytes, note = '';
@@ -1961,7 +2006,7 @@ document.addEventListener('keydown', e => {
   if ($('#modalBg')) return;
   if (!$('#pp').hidden) { if (k === 'escape') { e.preventDefault(); ppClose(); } return; }
   if (mod && k === 'p') { e.preventDefault(); printDoc(); return; }
-  if (mod && k === 's') { e.preventDefault(); e.shiftKey ? $('#btnSaveOpt').click() : exportPdf(S.pages, S.fileName, false); } else if (mod && k === 'o') { e.preventDefault(); $('#fileMain').click(); } else if (mod && k === 'f') { e.preventDefault(); openSearch(); }
+  if (mod && k === 's') { e.preventDefault(); e.shiftKey ? $('#btnSaveOpt').click() : saveMain(); } else if (mod && k === 'o') { e.preventDefault(); $('#fileMain').click(); } else if (mod && k === 'f') { e.preventDefault(); openSearch(); }
   if (typing) return;
   if (mod && k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); } else if (mod && k === 'y') { e.preventDefault(); redo(); }
   else if (mod && (k === '=' || k === '+')) { e.preventDefault(); setScale(S.scale * 1.2); } else if (mod && k === '-') { e.preventDefault(); setScale(S.scale / 1.2); }
@@ -2021,7 +2066,7 @@ if (DESKTOP) {
 }
 
 /* ---------- 電子簽署：請對方簽署 ---------- */
-const SIGN_URL = 'https://albertliuspielbery-cloud.github.io/pdf-sign/' + (EN ? '?lang=en' : '');   // 英文寄件人給的連結，簽署畫面也用英文
+const SIGN_URL = 'https://albertliuspielbery-cloud.github.io/pdf-sign/?openExternalBrowser=1' + (EN ? '&lang=en' : '');   // openExternalBrowser：從 LINE 點開時改用手機瀏覽器（LINE 內建瀏覽器常選不到檔、下載不了）；英文寄件人給的連結，簽署畫面也用英文
 const SIGNONLY = () => !!window.PDFDESK_SIGNSITE || location.hash === '#sign';
 const sha256 = async u8 => [...new Uint8Array(await crypto.subtle.digest('SHA-256', u8))].map(b => b.toString(16).padStart(2, '0')).join('');
 const lsGet = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } }, lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
@@ -2038,28 +2083,70 @@ $$('#fieldKind button').forEach(b => b.addEventListener('click', () => {
   syncProps();
 }));
 $('#btnSendSign').onclick = exportForSigning;
+$('#btnReqSign').onclick = () => exportForSigning();
+
+/* 寄件人自己放的簽署欄位數（別人請我簽的待簽欄位不算） */
+function myFieldCount() { const ids = S.signReq && !S.signReq.done ? S.signReq.ids : null; return S.pages.reduce((n, p) => n + p.annots.filter(a => a.type === 'field' && !(ids && ids.has(a.id))).length, 0); }
+const fieldKey = () => JSON.stringify(S.pages.map(p => p.annots.filter(a => a.type === 'field')));
+/* 文件裡有簽署欄位時，頂列顯示「匯出待簽署檔」；第一次出現時閃兩下 */
+function syncReqSign() {
+  const b = $('#btnReqSign'); if (!b) return; const show = myFieldCount() > 0;
+  if (show && b.hidden) { b.classList.remove('pulse'); void b.offsetWidth; b.classList.add('pulse'); }
+  b.hidden = !show;
+}
+/* 儲存（按鈕、Ctrl+S、關閉前儲存）：有簽署欄位時先問要匯出待簽署檔還是一般儲存 */
+async function saveMain() {
+  flushNudge(); commitText(); const n = myFieldCount();
+  if (n && S.plainSave !== fieldKey()) {
+    const r = await modal({ title: T('這份文件有簽署欄位', 'This Document Has Signing Fields'), html: T(`<p>這份文件有 ${n} 個簽署欄位。要給對方簽，請匯出待簽署檔；一般${SAVEW}會把欄位印成簽名線，對方無法線上簽署，之後也不能再調整欄位。</p>`, `<p>This document has ${plural(n, 'signing field')}. To have someone sign it, export a file for signing. A regular ${SAVEW.toLowerCase()} prints the fields as plain signature lines, so they can't be signed online or edited later.</p>`),
+      actions: [{ label: T('取消', 'Cancel'), value: 0 }, { label: T(`一般${SAVEW}`, `Regular ${SAVEW}`), value: 1 }, { label: T('匯出待簽署檔', 'Export for Signing'), value: 2, primary: true }] });
+    if (!r || !r.value) return false;
+    if (r.value === 2) return exportForSigning();
+    S.plainSave = fieldKey();   // 選過一般儲存：欄位沒變就不再問
+  }
+  return exportPdf(S.pages, S.fileName, false);
+}
+/* 寄件人重開自己匯出的待簽署檔：拿掉欄位線條與簽署資訊，欄位恢復成可編輯，調整後重新匯出 */
+function signFieldsEditable(src) { try { return !!(src && src.lib && src.lib.getPages().some(pg => pg.node.get(PDFLib.PDFName.of('PDFDeskFields')))); } catch (e) { return false; } }
+async function editSignFields() {
+  const req = S.signReq; if (!req || req.done || !req.mine) return; const L = PDFLib, old = req.src;
+  busy(true, T('處理中…', 'Working…')); let id;
+  try {
+    const d = await L.PDFDocument.load(old.bytes, { updateMetadata: false });
+    for (const pg of d.getPages()) { const ref = pg.node.get(L.PDFName.of('PDFDeskFields')); if (!ref) continue; const c = pg.node.Contents();
+      if (c instanceof L.PDFArray) for (let j = c.size() - 1; j >= 0; j--) if (String(c.get(j)) === String(ref)) c.remove(j);
+      pg.node.delete(L.PDFName.of('PDFDeskFields')); }
+    d.getInfoDict().delete(L.PDFName.of('PDFDeskSign'));
+    id = await loadSource(await d.save(), old.name);
+  } catch (e) { console.error(e); busy(false); return toast(T('無法修改欄位，請再試一次。', "Couldn't edit the fields. Please try again.")); }
+  busy(false); S.pages.forEach(p => { if (p.src === old.id) p.src = id; }); S.sources.delete(old.id); try { old.doc.destroy(); } catch (e) {}
+  S.signReq = null; if (req.meta && req.meta.title) { S.fileName = req.meta.title; $('#fileName').value = S.fileName; if (DESKTOP) DK.setTitle(S.fileName); }
+  S.undo = [snapshot()]; S.redo = []; S.saved = S.undo[0]; syncHistory(); refreshStructure(); renderSignBar();
+  setMode('edit'); setTool('select'); toast(T('欄位可以修改了。調整好後按右上角「匯出待簽署檔」重新匯出。', 'You can edit the fields now. When you\'re done, use "Export for Signing" at the top to export a new file.'), 4500);
+}
 
 async function exportForSigning() {
-  flushNudge(); commitText(); if (S.signReq && !S.signReq.done) return toast(S.signReq.mine ? T('這已經是待簽署檔，直接把它傳給對方簽署就可以。', 'This is already a file for signing. Just send it to the signer.') : T('這是別人請你簽署的檔案，請直接簽署。', 'This file was sent to you for signing. Please sign it.'));
+  flushNudge(); commitText(); if (S.signReq && !S.signReq.done) return void toast(S.signReq.mine ? T('這已經是待簽署檔，直接把它傳給對方簽署就可以。', 'This is already a file for signing. Just send it to the signer.') : T('這是別人請你簽署的檔案，請直接簽署。', 'This file was sent to you for signing. Please sign it.'));
   const fields = []; S.pages.forEach((p, n) => p.annots.forEach(a => { if (a.type === 'field') { const r = dispRect(p, a); fields.push({ p: n, kind: a.kind, x: +r.x.toFixed(2), y: +r.y.toFixed(2), w: +r.w.toFixed(2), h: +r.h.toFixed(2) }); } }));
-  if (!fields.some(f => f.kind === 'sig')) { if (S.mode !== 'edit') setMode('edit'); setTool('field'); return toast(T('請先在頁面上放至少一個「簽名」欄位。', 'Place at least one "Signature" field on the page first.')); }
-  const r = await modal({ title: T('匯出待簽署檔', 'Export for Signing'), html: T(`<p>共 ${fields.length} 個欄位：${fieldCount(fields)}。對方打開後輸入姓名，就會自動產生簽名並填好這些欄位。</p>`, `<p>${plural(fields.length, 'field')}: ${fieldCount(fields)}. When the signer opens the file and enters their name, a signature is created and these fields are filled in automatically.</p>`) + `
+  if (!fields.some(f => f.kind === 'sig')) { if (S.mode !== 'edit') setMode('edit'); setTool('field'); return void toast(T('請先在頁面上放至少一個「簽名」欄位。', 'Place at least one "Signature" field on the page first.')); }
+  const r = await modal({ title: T('匯出待簽署檔', 'Export for Signing'), html: T(`<p>共 ${fields.length} 個欄位：${fieldCount(fields)}。對方打開後輸入姓名、手寫簽名，就會填好這些欄位。</p>`, `<p>${plural(fields.length, 'field')}: ${fieldCount(fields)}. When the signer opens the file, they enter their name and draw their signature, and these fields are filled in automatically.</p>`) + `
     <label class="sg-agree"><input type="checkbox" id="exRec" checked> ${T('簽好的檔案最後附上一頁「電子簽署紀錄」（簽署人、時間、檔案指紋）', 'Add an "E-Signature Record" page to the end of the signed file (signer, time, file fingerprint)')}</label>
     <label class="sg-agree" style="margin-top:10px"><input type="checkbox" id="exLock" checked> ${T('簽好後鎖定文件，避免被其他 PDF 軟體修改', 'Lock the document after signing to help prevent changes in other PDF apps')}</label>`, actions: [{ label: T('取消', 'Cancel'), value: 0 }, { label: T('匯出', 'Export'), value: 1, primary: true }] });
-  if (!r || !r.value) return; const record_ = r.root.querySelector('#exRec').checked, lock = r.root.querySelector('#exLock').checked;
+  if (!r || !r.value) return false; const record_ = r.root.querySelector('#exRec').checked, lock = r.root.querySelector('#exLock').checked;
   const meta = { v: 1, id: (uid() + uid()).slice(0, 12).toUpperCase(), title: S.fileName || T('文件', 'Document'), created: new Date().toISOString(), record: record_, lock, fields };
   busy(true, T('產生待簽署檔…', 'Creating file for signing…')); let bytes;
-  try { bytes = await buildPdf(S.pages, { info: { PDFDeskSign: JSON.stringify(meta) }, signLink: SIGN_URL }); } catch (e) { console.error(e); busy(false); return toast(T('產生檔案時發生錯誤，請再試一次。', 'Something went wrong while creating the file. Please try again.')); }
+  try { bytes = await buildPdf(S.pages, { info: { PDFDeskSign: JSON.stringify(meta) }, signLink: SIGN_URL }); } catch (e) { console.error(e); busy(false); toast(T('產生檔案時發生錯誤，請再試一次。', 'Something went wrong while creating the file. Please try again.')); return false; }
   const hash = await sha256(bytes); busy(false);
   const sent = lsGet('pdfdesk.sent', []); sent.push({ hash, id: meta.id, name: meta.title, time: meta.created }); lsSet('pdfdesk.sent', sent.slice(-300));
-  const fn = safeName(S.fileName).replace(/(?:-?已簽署|-signed)$/i, '') + T('-待簽署.pdf', '-to-sign.pdf');
-  if (!await saveBlob(new Blob([bytes], { type: 'application/pdf' }), fn)) return;
+  const fn = safeName(S.fileName).replace(/(?:-?已簽署|-?待簽署|-signed|-to-sign)$/i, '') + T('-待簽署.pdf', '-to-sign.pdf');
+  if (!await saveBlob(new Blob([bytes], { type: 'application/pdf' }), fn)) return false;
   S.saved = S.undo[S.undo.length - 1];   // 內容已存進待簽署檔，之後開別的檔不必再問
   const g = modal({ title: T('待簽署檔已產生', 'File Ready for Signing'), html: T(`<ol class="sg-steps"><li>把「${esc(fn)}」傳給對方（LINE、Email 都可以）。</li><li>對方打開 PDF 後，點簽名欄位裡的「點這裡線上簽署」就會開啟簽署網頁，在網頁裡選這個檔案就能簽。也可以把下面的網址一起傳給他：</li></ol>`, `<ol class="sg-steps"><li>Send "${esc(fn)}" to the signer (by email, LINE, or any messaging app).</li><li>When they open the PDF, tapping "Tap here to sign online" in the signature field opens the signing page, where they choose this file and sign. You can also send them this link:</li></ol>`) + `
     <div class="sg-url"><input id="sgLink" readonly value="${esc(SIGN_URL)}" aria-label="${T('簽署網址', 'Signing link')}"><button type="button" class="ib outline" id="sgCopy">${T('複製網址', 'Copy Link')}</button></div>
-    <ol class="sg-steps" start="3"><li>${T('對方簽好會得到「…-已簽署.pdf」，請他傳回給你。用這個程式打開，可以看到簽署人與時間。', 'After signing, they get "…-signed.pdf". Ask them to send it back to you, then open it in this app to see who signed and when.')}</li></ol>`, actions: [{ label: T('完成', 'Done'), value: 0, primary: true }] });
+    <ol class="sg-steps" start="3"><li>${T('對方簽好會得到「…-已簽署.pdf」，請他傳回給你。用這個程式打開，可以看到簽署人與時間。', 'After signing, they get "…-signed.pdf". Ask them to send it back to you, then open it in this app to see who signed and when.')}</li></ol>
+    <p class="sg-note">${T(`原本的檔案沒有變更。之後要調整欄位位置，在這台電腦用 ${APP} 打開這個待簽署檔，按「修改欄位」後重新匯出。`, `Your original file hasn't changed. To move the fields later, open this file for signing in ${APP} on this computer, choose "Edit Fields", and export it again.`)}</p>`, actions: [{ label: T('完成', 'Done'), value: 0, primary: true }] });
   $('#sgCopy').onclick = async () => { try { await navigator.clipboard.writeText(SIGN_URL); toast(T('已複製網址', 'Link copied.')); } catch (e) { $('#sgLink').select(); toast(T('請長按網址手動複製', 'Press and hold the link to copy it.')); } };
-  await g;
+  await g; return true;
 }
 
 function setupSign() {
@@ -2084,11 +2171,12 @@ function renderSignBar() {
     const ids = S.signReq.ids, n = ids.size, fs = S.pages.flatMap(p => p.annots.filter(a => ids.has(a.id))), pgs = S.pages.map((p, i) => p.annots.some(a => ids.has(a.id)) ? i + 1 : 0).filter(Boolean);
     const where = S.pages.length > 1 ? T(`黃色框在第 ${pgs.join('、')} 頁。`, `The yellow boxes are on ${pgs.length > 1 ? 'pages' : 'page'} ${pgs.join(', ')}. `) : '';
     const sub = S.signReq.mine && !so ? T('這是你在這台電腦匯出的待簽署檔，請把它傳給對方簽署。', 'You exported this file for signing on this computer. Send it to the person who needs to sign it.') : T(`${where}先看過內容，再按「開始簽署」。`, `${where}Review the document, then ${touch ? 'tap' : 'click'} "Start Signing".`);
-    bar.innerHTML = `<div class="sb-msg">${icon('inkpen')}<div>${T(`這份文件請你簽署（${fieldCount(fs)}）`, `Please sign this document (${fieldCount(fs)})`)}<div class="sb-sub">${sub}</div></div></div><button type="button" class="ib primary" id="sbGo">${T('開始簽署', 'Start Signing')}</button>`;
+    const own = S.signReq.mine && !so;   // 寄件人重開自己匯出的待簽署檔：標題與按鈕改成寄件人的角度
+    bar.innerHTML = `<div class="sb-msg">${icon('inkpen')}<div>${own ? T(`這是你匯出的待簽署檔（${fieldCount(fs)}）`, `This is your file for signing (${fieldCount(fs)})`) : T(`這份文件請你簽署（${fieldCount(fs)}）`, `Please sign this document (${fieldCount(fs)})`)}<div class="sb-sub">${own ? (signFieldsEditable(S.signReq.src) ? T('直接把它傳給對方簽署即可。要調整欄位，按「修改欄位」後重新匯出。', 'Just send it to the signer. To adjust the fields, click "Edit Fields" and export again.') : sub) : sub}</div></div></div><button type="button" class="ib ${own ? 'outline' : 'primary'}" id="sbGo">${own ? T('自己試簽', 'Try Signing') : T('開始簽署', 'Start Signing')}</button>`;
     bar.hidden = false; $('#sbGo').onclick = openSign;
   } else if (S.signReq && S.signReq.done) {
     const ok = S.signReq.saveOk !== false, nm = esc(S.signReq.outName || '');
-    if (ok) bar.innerHTML = `<div class="sb-msg">${icon('check')}<div>${T(`簽署完成，已下載「${nm}」。`, `Signed. "${nm}" has been downloaded.`)}<div class="sb-sub">${T('請把這個檔案傳回給對方（LINE 可用「檔案」傳送）。', 'Send this file back to the sender (in LINE, send it as a file).')}${touch ? T('找不到檔案的話：iPhone 在「檔案」App 的「下載項目」，Android 在「下載」資料夾。', ' Can\'t find it? On iPhone, check Downloads in the Files app. On Android, check the Download folder.') : ''}</div></div></div><button type="button" class="ib outline" id="sbAgain">${T('再下載一次', 'Download Again')}</button>${so ? `<button type="button" class="ib outline" id="sbOther">${T('簽另一份', 'Sign Another')}</button>` : ''}`;
+    if (ok) bar.innerHTML = `<div class="sb-msg">${icon('check')}<div>${T(`簽署完成，已下載「${nm}」。`, `Signed. "${nm}" has been downloaded.`)}<div class="sb-sub">${T('請把這個檔案傳回給對方（LINE 可用「檔案」傳送）。', 'Send this file back to the sender (in LINE, send it as a file).')}${touch ? T('找不到檔案的話：iPhone 在「檔案」App 的「下載項目」，Android 在「下載」資料夾。', ' Can\'t find it? On iPhone, check Downloads in the Files app. On Android, check the Download folder.') : ''}${/ Line\//.test(navigator.userAgent) ? `<b class="sb-line">${T('在 LINE 裡開啟時，檔案可能沒有真的存到手機。找不到的話，請按右上角選單改用 Safari 或 Chrome 開啟這個網頁，再簽一次。', "In LINE's built-in browser, the file may not actually be saved. If you can't find it, use the menu at the top right to open this page in Safari or Chrome, then sign again.")}</b>` : ''}<button type="button" class="sb-link" id="sbHow">${T('怎麼傳回？', 'How do I send it?')}</button></div></div></div><button type="button" class="ib outline" id="sbAgain">${T('再下載一次', 'Download Again')}</button>${so ? `<button type="button" class="ib outline" id="sbOther">${T('簽另一份', 'Sign Another')}</button>` : ''}`;
     else { bar.className = 'sb-warn'; bar.innerHTML = `<div class="sb-msg">${icon('inkpen')}<div>${T('已簽好，但檔案沒有下載成功。', 'Signed, but the file didn\'t download.')}<div class="sb-sub">${T('請按「再下載一次」。還是不行的話，請改用 Safari 或 Chrome 開啟這個網頁再簽一次。', `${touch ? 'Tap' : 'Click'} "Download Again". If that doesn't work, open this page in Safari or Chrome and sign again.`)}</div></div></div><button type="button" class="ib primary" id="sbAgain">${T('再下載一次', 'Download Again')}</button>`; }
     bar.hidden = false; $('#sbAgain').onclick = async () => { S.signReq.saveOk = await saveBlob(new Blob([S.signReq.outBytes], { type: 'application/pdf' }), S.signReq.outName); renderSignBar(); }; const o = $('#sbOther'); if (o) o.onclick = () => $('#fileMain').click();
   } else if (S.signedInfo) {
@@ -2100,97 +2188,188 @@ function renderSignBar() {
     bar.className = 'sb-warn'; bar.innerHTML = `<div class="sb-msg">${icon('inkpen')}<div>${T('這份檔案沒有需要簽署的地方。', 'This file has nothing to sign.')}<div class="sb-sub">${T('請確認對方傳的是檔名有「待簽署」的檔案。', 'Make sure you were sent the file for signing. Its name ends in "-to-sign" (or "-待簽署" if sent from the Chinese version).')}</div></div></div><button type="button" class="ib outline" id="sbOther">${T('選擇其他檔案', 'Choose Another File')}</button>`;
     bar.hidden = false; $('#sbOther').onclick = () => $('#fileMain').click();
   } else bar.hidden = true;
+  if (S.signReq && !S.signReq.done && S.signReq.mine && !so && signFieldsEditable(S.signReq.src) && !$('#sbEdit')) { const b = document.createElement('button'); b.type = 'button'; b.className = 'ib primary'; b.id = 'sbEdit'; b.textContent = T('修改欄位', 'Edit Fields'); b.onclick = editSignFields; $('#sbGo').before(b); }
+  syncReqSign();
 }
 $('#slOpen').onclick = () => $('#fileMain').click();
+/* 簽署登陸頁：「怎麼把檔案存到手機」「簽好怎麼傳回」說明（依裝置先開對應的分頁；完成列的「怎麼傳回？」也用同一份） */
+const UA = navigator.userAgent, UA_IOS = /iPhone|iPad|iPod/.test(UA) || (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1), UA_AND = /Android/i.test(UA), UA_LINE = / Line\//.test(UA);
+const UA_MOBILE = UA_IOS || UA_AND || matchMedia('(pointer:coarse)').matches;
+let slPlat = UA_AND ? 'and' : UA_IOS ? 'ios' : UA_MOBILE ? 'ios' : 'pc';
+function slTabs(panes) {
+  return `<div class="sl-tabs" role="tablist">${panes.map(p => `<button type="button" role="tab" data-p="${p.p}" aria-selected="false">${p.label}</button>`).join('')}</div>${panes.map(p => `<div class="sl-pane" role="tabpanel" data-p="${p.p}" hidden>${p.html}</div>`).join('')}`;
+}
+function slApplyPlat(root) {   // 每組分頁：有目前平台就選它，沒有就選第一個
+  $$('.sl-tabs', root || document).forEach(tl => { const bs = [...tl.children], b = bs.find(x => x.dataset.p === slPlat) || bs[0];
+    bs.forEach(x => x.setAttribute('aria-selected', x === b)); let n = tl.nextElementSibling; while (n && n.classList.contains('sl-pane')) { n.hidden = n.dataset.p !== b.dataset.p; n = n.nextElementSibling; } });
+}
+document.addEventListener('click', e => { const b = e.target.closest('.sl-tabs [data-p]'); if (b) { slPlat = b.dataset.p; slApplyPlat(); } if (e.target.closest('#sbHow')) showSignBackHelp(); });
+const slSaveHelp = () => slTabs([
+  { p: 'ios', label: 'iPhone', html: T(
+    `<h4>從 LINE 存檔</h4><ol><li>在聊天室點一下 PDF 檔，打開預覽。</li><li>點<b>分享圖示</b>（方框加向上箭頭；找不到就點「⋯」）。</li><li>選<b>「儲存到檔案」</b>，位置選「我的 iPhone」或「下載項目」，再點「儲存」。</li></ol>
+     <h4>從 Email 存檔</h4><p>「郵件」、Gmail、Outlook 都一樣：點開附件，點<b>分享圖示</b>或「⋯」，選<b>「儲存到檔案」</b>。</p>
+     <h4>存好之後</h4><p>回到這個網頁，按上面的「選擇 PDF 檔」，選<b>「選擇檔案」</b>，在「最近項目」裡，或「瀏覽」裡的「我的 iPhone」／「下載項目」找到這個檔案。</p>`,
+    `<h4>Save it from LINE</h4><ol><li>In the chat, tap the PDF to open it.</li><li>Tap the <b>Share</b> icon (a square with an up arrow). If you don't see it, tap "⋯".</li><li>Tap <b>"Save to Files"</b>, choose "On My iPhone" or "Downloads", then tap "Save".</li></ol>
+     <h4>Save it from email</h4><p>Mail, Gmail, and Outlook all work the same way: open the attachment, tap <b>Share</b> or "⋯", then tap <b>"Save to Files"</b>.</p>
+     <h4>Then</h4><p>Come back to this page, tap "Choose PDF" above, then <b>"Choose File"</b>. Find the file in Recents, or under Browse in "On My iPhone" or "Downloads".</p>`) },
+  { p: 'and', label: 'Android', html: T(
+    `<h4>從 LINE 存檔</h4><ol><li>在聊天室點一下 PDF 檔（或長按檔案）。</li><li>選<b>「儲存」</b>，或點下載圖示（↓）。</li><li>檔案會存到手機的<b>「下載」</b>（Download）資料夾，有時在裡面的「LINE」資料夾。</li></ol>
+     <h4>從 Email 存檔</h4><ul><li>Gmail：點附件上的<b>下載圖示</b>（↓）。</li><li>Outlook 等其他 App：點開附件，點「⋮」或「⋯」，選「下載」或「儲存」。</li></ul>
+     <h4>存好之後</h4><p>回到這個網頁，按上面的「選擇 PDF 檔」，在「最近」或<b>「下載」</b>裡找到這個檔案。如果先跳出選單，請選「檔案」或「瀏覽」。</p>`,
+    `<h4>Save it from LINE</h4><ol><li>In the chat, tap the PDF (or press and hold it).</li><li>Tap <b>"Save"</b> or the download icon (↓).</li><li>The file is saved to your phone's <b>Download</b> folder, sometimes in a LINE folder inside it.</li></ol>
+     <h4>Save it from email</h4><ul><li>Gmail: tap the <b>download</b> icon (↓) on the attachment.</li><li>Outlook and other apps: open the attachment, tap "⋮" or "⋯", then tap "Download" or "Save".</li></ul>
+     <h4>Then</h4><p>Come back to this page, tap "Choose PDF" above, and find the file in Recent or <b>Downloads</b>. If a menu appears first, choose "Files" or "Browse".</p>`) }]);
+const slBackHelp = () => slTabs([
+  { p: 'ios', label: 'iPhone', html: T(
+    `<ol><li>簽好的檔案（檔名結尾是「已簽署」）會存到<b>「檔案」App 的「下載項目」</b>。用 Safari 的話，也可以點網址列的下載圖示（↓）找到它。</li><li><b>LINE</b>：打開和對方的聊天室，點輸入框左邊的「＋」，選<b>「檔案」</b>，再選這個檔案傳送。</li><li><b>Email</b>：回覆對方的信，加入附件，從「檔案」選這個檔案。</li></ol>`,
+    `<ol><li>The signed file (its name ends in "signed") is saved to <b>Downloads in the Files app</b>. In Safari, you can also tap the download icon (↓) in the address bar.</li><li><b>LINE</b>: open your chat with the sender, tap "+" next to the message box, tap <b>"File"</b>, then pick the file and send it.</li><li><b>Email</b>: reply to the sender and attach the file from Files.</li></ol>`) },
+  { p: 'and', label: 'Android', html: T(
+    `<ol><li>簽好的檔案（檔名結尾是「已簽署」）會存到<b>「下載」（Download）資料夾</b>，也可以從通知列的「下載完成」打開。</li><li><b>LINE</b>：打開和對方的聊天室，點輸入框左邊的「＋」，選<b>「檔案」</b>，在「下載」裡選這個檔案傳送。</li><li><b>Email</b>：回覆對方的信，點迴紋針加入附件，在「下載」裡選這個檔案。</li></ol>`,
+    `<ol><li>The signed file (its name ends in "signed") is saved to your <b>Download folder</b>. You can also open it from the "Download complete" notification.</li><li><b>LINE</b>: open your chat with the sender, tap "+" next to the message box, tap <b>"File"</b>, then pick the file in Downloads and send it.</li><li><b>Email</b>: reply to the sender, tap the paperclip, and attach the file from Downloads.</li></ol>`) },
+  { p: 'pc', label: T('電腦', 'Computer'), html: T(
+    `<ol><li>簽好的檔案（檔名結尾是「已簽署」）通常在<b>「下載」資料夾</b>。</li><li><b>LINE 電腦版</b>：把檔案拖進和對方的聊天室傳送。</li><li><b>Email</b>：回覆對方的信，把這個檔案加入附件。</li></ol>`,
+    `<ol><li>The signed file (its name ends in "signed") is usually in your <b>Downloads folder</b>.</li><li><b>LINE for PC/Mac</b>: drag the file into your chat with the sender.</li><li><b>Email</b>: reply to the sender and attach the file.</li></ol>`) }])
+  + `<p class="sl-note">${T('請傳 PDF 檔本身，不要截圖或拍照。簽好的檔案裡附有簽署紀錄，對方要用它確認。', 'Send the PDF file itself, not a screenshot or photo. The signed file includes a signing record the sender needs.')}</p>`;
+function renderSignHelp() {
+  const ext = new URL(location.href); ext.searchParams.set('openExternalBrowser', '1');
+  const line = UA_LINE ? `<div class="sl-warn"><p>${T('你正在 LINE 裡開這個網頁。LINE 內建的瀏覽器常常無法選檔或下載簽好的檔案，請先改用瀏覽器開啟：點右上角的選單（⋮ 或 ⋯），選擇用 Safari 或 Chrome（預設瀏覽器）開啟。', 'You opened this page in LINE. LINE\'s built-in browser often can\'t pick files or download the signed file, so open it in your browser first: tap the menu (⋮ or ⋯) at the top right and choose to open the page in Safari or Chrome (your default browser).')}</p><p><a class="ib outline" href="${esc(ext.href)}">${T('改用瀏覽器開啟', 'Open in Browser')}</a></p></div>` : '';
+  const desk = UA_MOBILE ? '' : `<p class="sl-desk">${T('用電腦的話：先把對方傳來的檔案存到電腦（通常在「下載」資料夾），再按上面的按鈕選取，或直接把檔案拖進這個視窗。', 'On a computer: save the file you were sent (it usually goes to your Downloads folder), then click the button above to select it, or drag the file into this window.')}</p>`;
+  // LINE 提示放在「選擇 PDF 檔」上面：要先換瀏覽器再選檔，否則常常選了檔、簽好卻下載不了
+  const lw = $('#slLine'); if (lw) lw.remove(); if (line) $('#slOpen').insertAdjacentHTML('beforebegin', line.replace('<div class="sl-warn">', '<div class="sl-warn" id="slLine">'));
+  $('#slHelp').innerHTML = desk
+    + `<details class="sl-d"${UA_MOBILE ? ' open' : ''}><summary>${T('檔案還在 LINE 或 Email 裡？先存到手機', 'Is the file still in LINE or email? Save it to your phone first')}</summary><div><p>${T('從 PDF 裡的「點這裡線上簽署」連結過來的話，檔案多半還沒存到手機，請回到 LINE 或 Email 照下面的步驟存檔。', 'If you got here from the "Tap here to sign online" link in the PDF, the file probably isn\'t saved on your phone yet. Go back to LINE or your email and follow these steps.')}</p>${slSaveHelp()}</div></details>`
+    + `<details class="sl-d"><summary>${T('簽好之後怎麼傳回給對方？', 'How do I send the signed file back?')}</summary><div>${slBackHelp()}</div></details>`;
+  slApplyPlat($('#slHelp'));
+}
+function showSignBackHelp() {
+  const r = modal({ title: T('把簽好的檔案傳回給對方', 'Send the Signed File Back'), html: `<div class="sl-help">${slBackHelp()}</div>`, actions: [{ label: T('知道了', 'Got It'), primary: true, value: 1 }] });
+  slApplyPlat($('#modalBg')); return r;
+}
+renderSignHelp();
 window.addEventListener('hashchange', () => { document.body.classList.toggle('signonly', SIGNONLY()); if (SIGNONLY() && S.mode !== 'view') setMode('view'); renderSignBar(); });
 if (SIGNONLY()) document.body.classList.add('signonly');
 
-async function sigFontsReady(text) {
-  const t = text || '王小明 Ab';
-  try { await Promise.race([Promise.all(['PDFSign CY', 'PDFSign WK', 'PDFSign DS'].map(f => document.fonts.load(`64px "${f}"`, t))), sleep(6000)]); } catch (e) {}
+// 手寫簽名板：筆畫存成畫布上的 CSS px 座標，畫布大小改變時等比縮放；輸出時依筆畫範圍重畫成高解析度、去掉空白的圖
+const INK = '#1c2f73';
+function fitStrokes(ss, fw, fh, tw, th, center) {
+  const k = Math.min(tw / fw, th / fh), ox = center ? (tw - fw * k) / 2 : 0, oy = center ? (th - fh * k) / 2 : 0;
+  return ss.map(s => ({ lw: s.lw * k, pts: s.pts.map(p => [p[0] * k + ox, p[1] * k + oy]) }));
 }
-const SIG_STYLES = { cy: { fam: '"PDFSign CY","PDFSign WK",cursive', label: T('手寫體', 'Handwritten') }, wk: { fam: '"PDFSign WK",serif', label: T('楷書', 'Classic') }, ds: { fam: '"PDFSign DS","PDFSign WK",cursive', label: T('英文草寫', 'Cursive') } };
-const INK = '#1c2f73', SIG_DEMO = T('王小明', 'Your Name');
-function sigCanvas(name, style, px = 140) {
-  const fam = SIG_STYLES[style].fam, c = document.createElement('canvas'), x = c.getContext('2d'); x.font = `${px}px ${fam}`;
-  const m = x.measureText(name), asc = Math.max(m.actualBoundingBoxAscent || px * 0.8, px * 0.5), des = Math.max(m.actualBoundingBoxDescent || px * 0.2, px * 0.12), pad = px * 0.08, left = Math.max(0, m.actualBoundingBoxLeft || 0);
-  c.width = Math.ceil((m.actualBoundingBoxRight ? m.actualBoundingBoxRight + left : m.width) + pad * 2); c.height = Math.ceil(asc + des + pad * 2);
-  x.font = `${px}px ${fam}`; x.fillStyle = INK; x.textBaseline = 'alphabetic'; x.fillText(name, pad + left, pad + asc); return c;
+function drawStroke(x, s, k = 1, ox = 0, oy = 0) {
+  const p = s.pts.map(q => [(q[0] - ox) * k, (q[1] - oy) * k]); x.lineWidth = s.lw * k;
+  if (p.length === 1) { x.beginPath(); x.arc(p[0][0], p[0][1], x.lineWidth / 2, 0, Math.PI * 2); x.fill(); return; }
+  x.beginPath(); x.moveTo(p[0][0], p[0][1]);
+  for (let i = 1; i < p.length - 1; i++) x.quadraticCurveTo(p[i][0], p[i][1], (p[i][0] + p[i + 1][0]) / 2, (p[i][1] + p[i + 1][1]) / 2);
+  x.lineTo(p[p.length - 1][0], p[p.length - 1][1]); x.stroke();
 }
-function trimCanvas(src) {
-  const x = src.getContext('2d'), { width: w, height: h } = src, d = x.getImageData(0, 0, w, h).data; let x0 = w, y0 = h, x1 = -1, y1 = -1;
-  for (let y = 0; y < h; y += 2) for (let xx = 0; xx < w; xx += 2) if (d[(y * w + xx) * 4 + 3] > 20) { if (xx < x0) x0 = xx; if (xx > x1) x1 = xx; if (y < y0) y0 = y; if (y > y1) y1 = y; }
-  if (x1 < 0) return null; const p = 8, c = document.createElement('canvas'); c.width = x1 - x0 + p * 2; c.height = y1 - y0 + p * 2; c.getContext('2d').drawImage(src, -x0 + p, -y0 + p); return c;
+// map(e) 回傳畫布內的 CSS px 座標（放大書寫板旋轉時另外換算）
+function sigPad(cv, { map, onInk } = {}) {
+  const P = { strokes: [], w: 0, h: 0 }, x = cv.getContext('2d'); let cur = null, pid = null, raf = 0;
+  const pos = map || (e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * cv.clientWidth / (r.width || 1), (e.clientY - r.top) * cv.clientHeight / (r.height || 1)]; });
+  P.draw = () => { raf = 0; const d = window.devicePixelRatio || 1; x.setTransform(d, 0, 0, d, 0, 0); x.clearRect(0, 0, P.w, P.h); x.strokeStyle = x.fillStyle = INK; x.lineCap = x.lineJoin = 'round'; P.strokes.forEach(s => drawStroke(x, s)); };
+  const later = () => { if (!raf) raf = requestAnimationFrame(P.draw); };
+  P.resize = () => { const w = cv.clientWidth, h = cv.clientHeight; if (!w || !h) return; if (P.w && P.strokes.length && (w !== P.w || h !== P.h)) P.strokes = fitStrokes(P.strokes, P.w, P.h, w, h); P.w = w; P.h = h; const d = window.devicePixelRatio || 1; cv.width = Math.round(w * d); cv.height = Math.round(h * d); P.draw(); };
+  P.set = (ss, fw, fh) => { P.strokes = ss.length ? fitStrokes(ss, fw, fh, P.w, P.h, true) : []; P.draw(); if (onInk) onInk(); };
+  P.clear = () => { P.strokes = []; cur = null; P.draw(); if (onInk) onInk(); };
+  // 筆跡總長與範圍（相對於板寬），用來擋下只點一下、畫一小筆的情況
+  P.check = () => { if (!P.strokes.length) return 'empty'; let len = 0, x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    P.strokes.forEach(s => s.pts.forEach((p, i) => { if (i) len += Math.hypot(p[0] - s.pts[i - 1][0], p[1] - s.pts[i - 1][1]); x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); x1 = Math.max(x1, p[0]); y1 = Math.max(y1, p[1]); }));
+    return len < P.w * 0.2 || Math.max(x1 - x0, y1 - y0) < P.w * 0.08 ? 'short' : ''; };
+  const add = (_, q) => { const l = cur.pts[cur.pts.length - 1], r = [l[0] + (q[0] - l[0]) * 0.65, l[1] + (q[1] - l[1]) * 0.65]; if (Math.hypot(r[0] - l[0], r[1] - l[1]) > 0.4) cur.pts.push(r); };
+  cv.addEventListener('pointerdown', e => {
+    if (pid !== null || (e.pointerType === 'mouse' && e.button !== 0)) return; e.preventDefault();
+    const a = document.activeElement; if (a && a.tagName === 'INPUT' && a.type === 'text') a.blur();   // 收起手機鍵盤
+    pid = e.pointerId; try { cv.setPointerCapture(pid); } catch (err) {}
+    cur = { lw: Math.max(2, P.w * 0.009), pts: [pos(e)] }; P.strokes.push(cur); later(); if (onInk) onInk();
+  });
+  cv.addEventListener('pointermove', e => { if (e.pointerId !== pid || !cur) return; e.preventDefault(); const evs = (e.getCoalescedEvents && e.getCoalescedEvents()) || []; (evs.length ? evs : [e]).forEach(ev => add(ev, pos(ev))); later(); });
+  const end = e => { if (e.pointerId !== pid) return; if (cur && e.type === 'pointerup') { const q = pos(e), l = cur.pts[cur.pts.length - 1]; if (Math.hypot(q[0] - l[0], q[1] - l[1]) > 0.4) cur.pts.push(q); } pid = null; cur = null; later(); if (onInk) onInk(); };
+  cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+  // 舊版 iOS 只靠 touch-action 擋不住捲動、縮放
+  ['touchstart', 'touchmove'].forEach(t => cv.addEventListener(t, e => e.preventDefault(), { passive: false }));
+  cv.addEventListener('contextmenu', e => e.preventDefault());
+  if (window.ResizeObserver) new ResizeObserver(() => P.resize()).observe(cv); else window.addEventListener('resize', P.resize);
+  P.resize(); return P;
 }
-// 手寫體（辰宇落雁體）只收約 4,800 個漢字，缺字會用楷書補上；找出這些字提醒簽署人
-function cyMissing(name) {
-  const chs = [...new Set([...name].filter(ch => /[^\s\x00-\x7f]/.test(ch)))]; if (!chs.length) return [];
-  const c = document.createElement('canvas'); c.width = c.height = 56; const x = c.getContext('2d', { willReadFrequently: true });
-  const px = (ch, fam) => { x.clearRect(0, 0, 56, 56); x.font = `44px ${fam}`; x.fillStyle = '#000'; x.fillText(ch, 4, 46); return x.getImageData(0, 0, 56, 56).data; };
-  return chs.filter(ch => { const a = px(ch, '"PDFSign CY","PDFSign WK"'), b = px(ch, '"PDFSign WK"'); for (let i = 3; i < a.length; i += 4) if (a[i] !== b[i]) return false; return true; });
+function sigImage(strokes) {
+  if (!strokes.length) return null; let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+  strokes.forEach(s => s.pts.forEach(p => { x0 = Math.min(x0, p[0] - s.lw / 2); y0 = Math.min(y0, p[1] - s.lw / 2); x1 = Math.max(x1, p[0] + s.lw / 2); y1 = Math.max(y1, p[1] + s.lw / 2); }));
+  const bw = x1 - x0, bh = y1 - y0, k = Math.min(4, 1200 / Math.max(bw, bh, 1)), pad = 6, c = document.createElement('canvas');
+  c.width = Math.ceil(bw * k + pad * 2); c.height = Math.ceil(bh * k + pad * 2);
+  const x = c.getContext('2d'); x.strokeStyle = x.fillStyle = INK; x.lineCap = x.lineJoin = 'round';
+  strokes.forEach(s => drawStroke(x, s, k, x0 - pad / k, y0 - pad / k)); return c;
+}
+const PAD_MSG = { empty: () => T('請先在框內手寫簽名。', 'Draw your signature in the box first.'), short: () => T('簽名太短或太小，請按「清除重寫」後寫下完整的簽名。', 'Your signature is too short or too small. Clear it and sign your full name.') };
+// 手機的放大書寫板：直式時整塊轉 90 度，請簽署人把手機橫過來寫（不需要瀏覽器支援鎖定方向）
+function bigPad(from) {
+  return new Promise(res => {
+    const ov = document.createElement('div'); ov.className = 'sg-big'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', T('放大書寫', 'Full-Screen Signature'));
+    ov.innerHTML = `<div class="sg-bighead" id="sgBigHead"></div><div class="sg-padbox"><canvas class="sg-pad"></canvas><span class="sg-ph">${T('在這裡寫下簽名', 'Sign here')}</span></div>
+      <div class="sg-bigrow"><span class="sg-err" id="sgBigErr" role="alert"></span><button type="button" class="ib outline" data-b="clear">${T('清除重寫', 'Clear')}</button><button type="button" class="ib outline" data-b="cancel">${T('取消', 'Cancel')}</button><button type="button" class="ib primary" data-b="ok">${T('完成', 'Done')}</button></div>`;
+    $('#modalBg').append(ov);
+    const cv = ov.querySelector('canvas'), ph = ov.querySelector('.sg-ph'), err = ov.querySelector('#sgBigErr'); let rot = false, vw = 0;
+    const map = e => { let lx = e.clientX, ly = e.clientY; if (rot) { lx = e.clientY; ly = vw - e.clientX; } let ox = 0, oy = 0; for (let el = cv; el && el !== ov; el = el.offsetParent) { ox += el.offsetLeft + (el.offsetParent ? el.offsetParent.clientLeft : 0); oy += el.offsetTop + (el.offsetParent ? el.offsetParent.clientTop : 0); } return [lx - ox, ly - oy]; };
+    const pad = sigPad(cv, { map, onInk: () => { ph.hidden = pad && pad.strokes.length > 0; err.textContent = ''; } });
+    const lay = () => { const w = window.innerWidth, h = window.innerHeight; vw = w; rot = h > w && w < 600;
+      Object.assign(ov.style, rot ? { width: h + 'px', height: w + 'px', transform: `translate(${w}px,0) rotate(90deg)` } : { width: w + 'px', height: h + 'px', transform: 'none' });
+      ov.querySelector('#sgBigHead').textContent = rot ? T('請把手機橫過來，在框內寫下簽名', 'Turn your phone sideways and sign in the box') : T('在框內寫下簽名', 'Sign in the box');
+      pad.resize(); };
+    lay(); if (from.strokes.length) pad.set(from.strokes, from.w, from.h); ph.hidden = pad.strokes.length > 0;
+    window.addEventListener('resize', lay); ov.addEventListener('touchmove', e => e.preventDefault(), { passive: false });
+    const done = v => { window.removeEventListener('resize', lay); ov.remove(); res(v); };
+    ov.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); done(null); } });
+    ov.addEventListener('click', e => { const b = e.target.closest('[data-b]'); if (!b) return; e.stopPropagation();
+      if (b.dataset.b === 'clear') pad.clear(); else if (b.dataset.b === 'cancel') done(null);
+      else { const c = pad.check(); if (c) err.textContent = PAD_MSG[c](); else done({ strokes: pad.strokes, w: pad.w, h: pad.h }); } });
+    ov.querySelector('[data-b="ok"]').focus({ preventScroll: true });
+  });
 }
 async function openSign() {
   if (!S.signReq || S.signReq.done || $('#modalBg')) return; commitText();
-  const fs = S.pages.flatMap(p => p.annots.filter(a => S.signReq.ids.has(a.id))), hasDate = fs.some(f => f.kind === 'date'), today = fmtDate(new Date());
+  const fs = S.pages.flatMap(p => p.annots.filter(a => S.signReq.ids.has(a.id))), hasDate = fs.some(f => f.kind === 'date'), today = fmtDate(new Date()), touch = matchMedia('(pointer:coarse)').matches;
   const pr = modal({ title: T('簽署文件', 'Sign Document'), html: `<div class="sg-f"><label for="sgName">${T('你的姓名', 'Your name')}</label><input id="sgName" type="text" autocomplete="name" enterkeyhint="done" maxlength="30" placeholder="${T('例如：王小明', 'e.g., Jane Smith')}"></div>
-    <div class="sg-f"><label id="sgStyleL">${T('選一個簽名樣式', 'Choose a signature style')}</label><div class="sg-styles" id="sgStyles" role="radiogroup" aria-labelledby="sgStyleL"><p class="sg-note" style="grid-column:1/-1">${T('簽名字型載入中…', 'Loading signature fonts…')}</p></div></div>
-    <p class="sg-fb" id="sgFb" hidden></p>
-    <div id="sgPadWrap" hidden><canvas class="sg-pad" id="sgPad" width="900" height="300" aria-label="${T('手寫簽名區', 'Signature drawing area')}"></canvas><div class="sg-padrow"><span>${T('用手指在框內寫下簽名', 'Draw your signature in the box')}</span><button type="button" class="ib outline" id="sgPadClear">${T('清除重寫', 'Clear')}</button></div></div>
+    <div class="sg-f"><label id="sgPadL">${T('手寫簽名', 'Signature')}</label><div class="sg-padbox"><canvas class="sg-pad" id="sgPad" role="img" aria-labelledby="sgPadL"></canvas><span class="sg-ph" id="sgPh">${touch ? T('用手指在這裡寫下簽名', 'Sign here with your finger') : T('用滑鼠或觸控筆在這裡寫下簽名', 'Sign here with your mouse or stylus')}</span></div>
+    <div class="sg-padrow">${touch ? `<button type="button" class="ib outline" id="sgPadBig">${T('放大書寫', 'Full Screen')}</button>` : ''}<button type="button" class="ib outline" id="sgPadClear">${T('清除重寫', 'Clear')}</button></div></div>
     <p class="sg-note">${T(`會填入：${fieldCount(fs)}${hasDate ? `；日期為今天 ${today}` : ''}。`, `Will fill in: ${fieldCount(fs)}${hasDate ? `. The date will be today, ${today}` : ''}.`)}</p>
     <label class="sg-agree"><input type="checkbox" id="sgAgree"> ${T('我已看過文件內容，同意以電子方式簽署本文件。', 'I have reviewed this document and agree to sign it electronically.')}</label><div class="sg-err" id="sgErr" role="alert"></div>`,
     actions: [{ label: T('取消', 'Cancel'), value: 0 }, { label: T('簽署並下載', 'Sign & Download'), value: 1, primary: true }] });
-  const root = $('#modalBg'); root.querySelector('.modal').classList.add('sg-m');
-  let style = null, padDrawn = false, tmr, seq = 0, miss = [];
-  const nameIn = $('#sgName'), box = $('#sgStyles'), fb = $('#sgFb'); nameIn.value = lsGet('pdfdesk.signer', '') || '';
-  const showFb = () => { fb.hidden = !(miss.length && style === 'cy'); fb.textContent = miss.length ? T(`「${miss.join('')}」沒有手寫體字形，會用楷書顯示。介意的話請改選「楷書」或「自己手寫」。`, `The ${SIG_STYLES.cy.label} style doesn't include "${miss.join('')}", so ${SIG_STYLES.wk.label} is used for ${miss.length > 1 ? 'those characters' : 'that character'}. If you'd rather avoid that, choose "${SIG_STYLES.wk.label}" or "Draw".`) : ''; };
-  const cards = () => {
-    if (!box.isConnected) return; const n = nameIn.value.trim() || SIG_DEMO, keys = ['cy', 'wk', ...(/[A-Za-z]/.test(n) ? ['ds'] : [])]; miss = cyMissing(n);
-    if (!style || (!keys.includes(style) && style !== 'hand')) style = EN && keys.includes('ds') && !/[^\x00-\x7f]/.test(n) ? 'ds' : miss.length ? 'wk' : 'cy';   // 英文介面、純英文姓名：預設英文草寫
-    box.innerHTML = keys.map(k => `<button type="button" class="sg-card" role="radio" data-s="${k}" aria-checked="${style === k}"><canvas></canvas><span>${SIG_STYLES[k].label}</span></button>`).join('') + `<button type="button" class="sg-card" role="radio" data-s="hand" aria-checked="${style === 'hand'}"><svg class="ic" viewBox="0 0 24 24" style="width:28px;height:28px;color:#5b6663"><path d="${ICONS.inkpen}"/></svg><span>${T('自己手寫', 'Draw')}</span></button>`;
-    $$('.sg-card[data-s]', box).forEach(b => { const cv = b.querySelector('canvas'); if (!cv) return; const src = sigCanvas(n, b.dataset.s, 72); cv.width = src.width; cv.height = src.height; cv.getContext('2d').drawImage(src, 0, 0); });
-    $('#sgPadWrap').hidden = style !== 'hand'; showFb(); };
-  const refresh = async () => { const k = ++seq; await sigFontsReady(nameIn.value.trim() || SIG_DEMO); if (k === seq) cards(); };
-  nameIn.addEventListener('input', () => { clearTimeout(tmr); tmr = setTimeout(refresh, 250); });
-  nameIn.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); nameIn.blur(); } });
-  box.addEventListener('click', e => { const b = e.target.closest('.sg-card'); if (!b) return; style = b.dataset.s; $$('.sg-card', box).forEach(x => x.setAttribute('aria-checked', x === b)); $('#sgPadWrap').hidden = style !== 'hand'; showFb(); $('#sgErr').textContent = ''; if (style === 'hand') setTimeout(() => $('#sgPadWrap').scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 30); });
-  const cv = $('#sgPad'), cx = cv.getContext('2d'); let down = false, last = null; cx.lineWidth = 6; cx.lineCap = cx.lineJoin = 'round'; cx.strokeStyle = INK;
-  const pos = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * cv.width / r.width, (e.clientY - r.top) * cv.height / r.height]; };
-  cv.addEventListener('pointerdown', e => { down = true; last = pos(e); try { cv.setPointerCapture(e.pointerId); } catch (err) {} e.preventDefault(); });
-  cv.addEventListener('pointermove', e => { if (!down) return; const q = pos(e); cx.beginPath(); cx.moveTo(last[0], last[1]); cx.lineTo(q[0], q[1]); cx.stroke(); last = q; padDrawn = true; $('#sgErr').textContent = ''; });
-  ['pointerup', 'pointercancel'].forEach(t => cv.addEventListener(t, () => down = false));
-  $('#sgPadClear').onclick = () => { cx.clearRect(0, 0, cv.width, cv.height); padDrawn = false; };
+  const root = $('#modalBg'); root.classList.add('sg-bg'); root.querySelector('.modal').classList.add('sg-m');
+  const nameIn = $('#sgName'), cv = $('#sgPad'), ph = $('#sgPh'), errEl = $('#sgErr'); nameIn.value = lsGet('pdfdesk.signer', '') || '';
+  const pad = sigPad(cv, { onInk: () => { ph.hidden = pad && pad.strokes.length > 0; errEl.textContent = ''; } });
+  $('#sgPadClear').onclick = () => pad.clear();
+  const big = $('#sgPadBig'); if (big) big.onclick = async () => { const r = await bigPad(pad); if (r) pad.set(r.strokes, r.w, r.h); big.focus({ preventScroll: true }); };
   root.querySelector('[data-v="1"]').addEventListener('click', e => {
     // [訊息, 要聚焦的欄位]
-    const err = !nameIn.value.trim() ? [T('請輸入你的姓名。', 'Enter your name.'), nameIn] : !style ? [T('簽名字型還在載入，請稍候再按。', 'Signature fonts are still loading. Please wait a moment and try again.'), null] : style === 'hand' && !padDrawn ? [T('請先在框內寫下簽名，或改選上面的簽名樣式。', 'Draw your signature in the box first, or choose one of the styles above.'), cv] : !$('#sgAgree').checked ? [T('請勾選「我已看過文件內容，同意以電子方式簽署本文件」。', 'Check the box "I have reviewed this document and agree to sign it electronically."'), $('#sgAgree')] : null;
-    if (err) { e.stopPropagation(); $('#sgErr').textContent = err[0]; const t = err[1]; if (t) { t.scrollIntoView({ block: 'center' }); if (t !== nameIn || !matchMedia('(pointer:coarse)').matches) t.focus({ preventScroll: true }); } }
+    const pc = pad.check();
+    const err = !nameIn.value.trim() ? [T('請輸入你的姓名。', 'Enter your name.'), nameIn] : pc ? [PAD_MSG[pc](), cv] : !$('#sgAgree').checked ? [T('請勾選「我已看過文件內容，同意以電子方式簽署本文件」。', 'Check the box "I have reviewed this document and agree to sign it electronically."'), $('#sgAgree')] : null;
+    if (err) { e.stopPropagation(); errEl.textContent = err[0]; const t = err[1]; t.scrollIntoView({ block: 'center' }); if (t !== cv && (t !== nameIn || !touch)) t.focus({ preventScroll: true }); }
   }, true);
-  [nameIn, $('#sgAgree')].forEach(el => el.addEventListener(el === nameIn ? 'input' : 'change', () => $('#sgErr').textContent = ''));
+  [nameIn, $('#sgAgree')].forEach(el => el.addEventListener(el === nameIn ? 'input' : 'change', () => errEl.textContent = ''));
+  nameIn.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); nameIn.blur(); } });
   // 手機鍵盤彈出時，把對話框限制在看得到的範圍內
   const vv = window.visualViewport, fit = () => { if (!root.isConnected) return; Object.assign(root.style, { top: vv.offsetTop + 'px', height: vv.height + 'px', bottom: 'auto' }); };
   if (vv) { vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); }
-  if (!matchMedia('(pointer:coarse)').matches) setTimeout(() => nameIn.focus(), 50);
-  refresh();
-  const r = await pr; clearTimeout(tmr); seq++; if (vv) { vv.removeEventListener('resize', fit); vv.removeEventListener('scroll', fit); }
+  if (!touch) setTimeout(() => nameIn.focus(), 50);
+  const r = await pr; if (vv) { vv.removeEventListener('resize', fit); vv.removeEventListener('scroll', fit); }
   if (!r || !r.value) return;
   const name = nameIn.value.trim(); lsSet('pdfdesk.signer', name);
-  busy(true, T('產生簽名…', 'Creating signature…')); if (style !== 'hand') await sigFontsReady(name);
-  const sc = style === 'hand' ? trimCanvas(cv) : trimCanvas(sigCanvas(name, style, 160)); if (!sc) { busy(false); return toast(T('簽名產生失敗，請再試一次。', "Couldn't create the signature. Please try again.")); }
-  await applySignature(name, style, sc);
+  const sc = sigImage(pad.strokes); if (!sc) return toast(T('簽名產生失敗，請再試一次。', "Couldn't create the signature. Please try again."));
+  await applySignature(name, sc);
 }
-async function applySignature(name, style, sc) {
+async function applySignature(name, sc) {
   busy(true, T('簽署中…', 'Signing…'));
   try {
     const bytes = await canvasBytes(sc), aid = uid(); S.assets.set(aid, { bytes, png: true, url: URL.createObjectURL(new Blob([bytes], { type: 'image/png' })) });
     const now = new Date(), today = fmtDate(now), ratio = sc.width / sc.height;
     S.pages.forEach(p => { p.annots = p.annots.flatMap(a => {
       if (!S.signReq.ids.has(a.id)) return [a];
-      if (a.kind === 'sig') { let h = a.h * 1.05, w = h * ratio; if (w > a.w) { w = a.w; h = w / ratio; } return [{ id: uid(), type: 'image', asset: aid, x: a.x + 2, y: a.y + a.h - h + Math.min(4, a.h * 0.12), w, h, rot: 0 }]; }
+      if (a.kind === 'sig') { let h = a.h * 0.92, w = h * ratio; if (w > a.w * 0.96) { w = a.w * 0.96; h = w / ratio; } return [{ id: uid(), type: 'image', asset: aid, x: a.x + (a.w - w) / 2, y: a.y + (a.h - h) / 2, w, h, rot: 0 }]; }
       const text = a.kind === 'name' ? name : today; let size = Math.min(a.h * 0.6, 14); const t = { id: uid(), type: 'text', text, size, color: '#1a1a1a', bold: false, font: 'sans', rot: 0 };
       while (measure(t).w > a.w - 4 && t.size > 5) t.size -= 0.5; Object.assign(t, { x: a.x + 2, y: a.y + a.h - t.size * LH }); return [t];
     }); });
     S.pages.forEach(renderAnnots); refreshThumbSvgs();
     const src = S.signReq.src, meta = S.signReq.meta, pendingHash = await sha256(src.orig), fs = meta.fields;
-    const sinfo = { v: 1, id: meta.id, title: meta.title, signer: name, time: now.toISOString(), tzOffset: -now.getTimezoneOffset(), method: style === 'hand' ? 'hand' : 'typed', pendingHash, fields: fs.length };
+    const sinfo = { v: 1, id: meta.id, title: meta.title, signer: name, time: now.toISOString(), tzOffset: -now.getTimezoneOffset(), method: 'hand', pendingHash, fields: fs.length };
     const extra = { info: { PDFDeskSigned: JSON.stringify(sinfo) } };
     if (meta.record) extra.appendPages = [await recordPage(meta, sinfo, sc, now)];
     let out = await buildPdf(S.pages, extra), locked = false;
@@ -2206,7 +2385,7 @@ async function recordPage(meta, si, sc, now) {
   const W = A4.w, H = A4.h, k = 2.4, c = document.createElement('canvas'); c.width = Math.round(W * k); c.height = Math.round(H * k);
   const x = c.getContext('2d'); x.scale(k, k); x.fillStyle = '#fff'; x.fillRect(0, 0, W, H);
   // 紀錄頁用簽署人當下的介面語言產生；第三欄為 1 的列過長時換行
-  const rows = [[T('文件名稱', 'Document'), meta.title || ''], [T('文件編號', 'Document ID'), meta.id], [T('待簽署檔指紋', 'File fingerprint'), 'SHA-256 ' + si.pendingHash.slice(0, 32)], ['', si.pendingHash.slice(32)], [T('簽署人', 'Signer'), si.signer], [T('簽署時間', 'Signed at'), fmtTime(now)], [T('簽署內容', 'Fields signed'), fieldCount(meta.fields)], [T('簽署方式', 'Method'), si.method === 'hand' ? T('手寫簽名', 'Hand-drawn signature') : T('輸入姓名產生簽名', 'Signature generated from a typed name')], [T('聲明', 'Consent'), T('簽署人已勾選「我已看過文件內容，同意以電子方式簽署本文件」。', 'The signer checked "I have reviewed this document and agree to sign it electronically."'), 1]];
+  const rows = [[T('文件名稱', 'Document'), meta.title || ''], [T('文件編號', 'Document ID'), meta.id], [T('待簽署檔指紋', 'File fingerprint'), 'SHA-256 ' + si.pendingHash.slice(0, 32)], ['', si.pendingHash.slice(32)], [T('簽署人', 'Signer'), si.signer], [T('簽署時間', 'Signed at'), fmtTime(now)], [T('簽署內容', 'Fields signed'), fieldCount(meta.fields)], [T('簽署方式', 'Method'), T('手寫簽名', 'Hand-drawn signature')], [T('聲明', 'Consent'), T('簽署人已勾選「我已看過文件內容，同意以電子方式簽署本文件」。', 'The signer checked "I have reviewed this document and agree to sign it electronically."'), 1]];
   const notes = EN ? ['This record was generated by PDF Desk on the signer\'s device and has not been verified by a third party.', 'The file fingerprint is the SHA-256 hash of the file for signing, before it was signed. The sender can use it to confirm that the signer used exactly the file they sent.', 'The signing time comes from the clock on the signer\'s device.']
     : ['本紀錄由「PDF 工作檯」在簽署人的裝置上產生，未經第三方驗證。', '「待簽署檔指紋」可用來比對：簽署人使用的待簽署檔，是否與發送者傳出的檔案完全相同。', '簽署時間取自簽署人裝置的時鐘。'];
   if (EN) { const t = ['E-Signature Record Signature', ...rows.flat(), ...notes].join(' '); await Promise.race([Promise.all(['700 20px', '400 20px'].map(f => document.fonts.load(`${f} ${FONTS.sans}`, t))), sleep(2500)]).catch(() => {}); }
@@ -2225,7 +2404,7 @@ async function recordPage(meta, si, sc, now) {
   notes.flatMap(l => wrap(l, W - 116)).forEach((l, i) => x.fillText(l, 60, y + i * 15));
   return { bytes: await canvasBytes(c), w: W, h: H };
 }
-window.__pdfApp = Object.assign(window.__pdfApp || {}, { exportForSigning, openSign, setupSign, applySignature, sigCanvas, trimCanvas });
+window.__pdfApp = Object.assign(window.__pdfApp || {}, { exportForSigning, openSign, setupSign, applySignature, sigImage });
 
 /* ---------- 切換介面語言 ---------- */
 // 切換後重新載入畫面。桌面版若目前的檔案已存檔，會自動重新開啟；其他情況先提醒（對話框中英並列，兩種使用者都看得懂）
