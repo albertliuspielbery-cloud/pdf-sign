@@ -1566,6 +1566,27 @@ function fieldParts(a) {
   const x2 = bl[0] + right[0] * len, y2 = bl[1] + right[1] * len, cap = (EN ? { sig: 'Signature', name: 'Name', date: 'Date' } : { sig: '簽名 Signature', name: '姓名 Name', date: '日期 Date' })[a.kind];   // 英文介面不印中文
   return [{ type: 'line', x1: bl[0], y1: bl[1], x2, y2, color: '#8f989c', stroke: 0.7 }, { type: 'text', x: bl[0] + down[0] * 1.6, y: bl[1] + down[1] * 1.6, rot: r, text: cap, size: 6.5, color: '#8f989c', font: 'sans', bold: false }];
 }
+/* 待簽署檔：簽署欄位做成可以點的連結（點了開簽署網頁），簽名欄位裡加一行「點這裡線上簽署」提示。
+   提示用 Stamp 註解（不是畫進頁面內容），簽好的檔重新輸出時會整個拿掉，不會留在合約上。 */
+async function addSignLink(out, pg, a, M, H, url) {
+  const L = PDFLib, ap = (x, y) => [M[0] * x + M[2] * y + M[4], M[1] * x + M[3] * y + M[5]];   // 底稿座標（y 向上）→ PDF 頁面座標
+  const box = pts => { const xs = pts.map(q => q[0]), ys = pts.map(q => q[1]); return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)].map(v => +v.toFixed(2)); };
+  const mark = { PDFDeskSignLink: true, F: 4 };
+  if (a.kind === 'sig') {
+    const r = a.rot || 0, len = r % 180 ? a.h : a.w, ht = r % 180 ? a.w : a.h, t = { type: 'text', text: T('點這裡線上簽署 ›', 'Tap here to sign online ›'), size: 8, color: '#1a5fb4', font: 'sans', bold: true, rot: r };
+    let m = await rasterText(t); const k = Math.min(1, len * 0.9 / m.w, ht * 0.5 / m.h); if (k < 1) { t.size = Math.max(4, t.size * k); m = await rasterText(t); }
+    const rt = rotv(1, 0, r), dn = rotv(0, 1, r), cx = a.x + a.w / 2, cy = a.y + a.h / 2, X = cx - rt[0] * m.w / 2 - dn[0] * m.h * 0.75, Y = cy - rt[1] * m.w / 2 - dn[1] * m.h * 0.75;
+    const o = rotv(0, m.h, r), x0 = X + o[0], y0 = H - Y - o[1], th = -r * Math.PI / 180, cs = Math.cos(th), sn = Math.sin(th);
+    const unit = (u, v) => ap(x0 + u * m.w * cs - v * m.h * sn, y0 + u * m.w * sn + v * m.h * cs);   // 圖片單位方塊 → 頁面座標（同 drawImage 的轉換）
+    const p00 = unit(0, 0), p10 = unit(1, 0), p01 = unit(0, 1), cm = [p10[0] - p00[0], p10[1] - p00[1], p01[0] - p00[0], p01[1] - p00[1], p00[0], p00[1]].map(v => +v.toFixed(4));
+    const pu = 3 / m.w, pv = 2 / m.h, rect = box([unit(-pu, -pv), unit(1 + pu, -pv), unit(-pu, 1 + pv), unit(1 + pu, 1 + pv)]), im = await out.embedPng(m.bytes);   // 淡黃底，看起來像可以按的按鈕
+    const bg = [-pu, -pv, 1 + 2 * pu, 1 + 2 * pv].map(v => +v.toFixed(4)).join(' ');
+    const apRef = out.context.register(out.context.stream(`q ${cm.join(' ')} cm 1 0.945 0.722 rg ${bg} re f /Im0 Do Q`, { Type: 'XObject', Subtype: 'Form', BBox: rect, Resources: { XObject: { Im0: im.ref } } }));
+    pg.node.addAnnot(out.context.register(out.context.obj({ Type: 'Annot', Subtype: 'Stamp', Rect: rect, AP: { N: apRef }, Contents: L.PDFHexString.fromText(t.text), ...mark })));
+  }
+  const rect = box([[a.x, H - a.y], [a.x + a.w, H - a.y], [a.x, H - a.y - a.h], [a.x + a.w, H - a.y - a.h]].map(q => ap(q[0], q[1])));
+  pg.node.addAnnot(out.context.register(out.context.obj({ Type: 'Annot', Subtype: 'Link', Rect: rect, Border: [0, 0, 0], A: { Type: 'Action', S: 'URI', URI: L.PDFString.of(url) }, ...mark })));
+}
 async function buildPdf(list, extra = {}) {
   const L = PDFLib, out = await L.PDFDocument.create(), docs = new Map(), used = new Set(), imgs = new Map();
   const hex = c => { const n = parseInt(c.slice(1), 16); return L.rgb((n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255); };
@@ -1576,6 +1597,8 @@ async function buildPdf(list, extra = {}) {
     if (!docs.has(p.src)) { const d = src.lib || await L.PDFDocument.load(src.bytes, { ignoreEncryption: true }); if (d.isEncrypted) throw Object.assign(new Error(T(`「${src.name}」受保護，無法寫入新檔。`, `"${src.name}" is protected and can't be written to a new file.`)), { code: 'protected' }); docs.set(p.src, d); }
     const sd = docs.get(p.src);
     const [pg] = await out.copyPages(sd, [p.idx]); out.addPage(pg); pg.setRotation(L.degrees((i.rot0 + p.rot) % 360));
+    // 待簽署檔裡「點這裡線上簽署」的連結與提示只給簽署前用，任何重新輸出（含簽好的檔）都拿掉
+    try { const an = pg.node.Annots(); if (an) for (let j = an.size() - 1; j >= 0; j--) { const ad = an.lookup(j); if (ad instanceof L.PDFDict && ad.get(L.PDFName.of('PDFDeskSignLink'))) an.remove(j); } } catch (e) { console.error(e); }
     const d = dispSize(p), hasOv = S.doc.num.on || (S.doc.wm.on && S.doc.wm.text); if (!p.annots.length && !hasOv) continue;
     if (hasOv) {
       const jp = await src.doc.getPage(p.idx + 1), Td = jp.getViewport({ scale: 1, rotation: (i.rot0 + p.rot) % 360 }).transform;
@@ -1601,6 +1624,7 @@ async function buildPdf(list, extra = {}) {
       else if (a.type === 'image') { if (a.bg) pg.drawRectangle({ x: a.bg.x, y: H - a.bg.y - a.bg.h, width: a.bg.w, height: a.bg.h, color: hex(a.bg.color) }); const as = S.assets.get(a.asset); if (!as) continue; if (!imgs.has(a.asset)) imgs.set(a.asset, as.png ? await out.embedPng(as.bytes) : await out.embedJpg(as.bytes)); const o = rotv(0, a.h, a.rot || 0); pg.drawImage(imgs.get(a.asset), { x: a.x + o[0], y: H - a.y - o[1], width: a.w, height: a.h, rotate: L.degrees(-(a.rot || 0)) }); }
     }
     pg.pushOperators(L.popGraphicsState());
+    if (extra.signLink) for (const a of p.annots) if (a.type === 'field') await addSignLink(out, pg, a, spaceMatrix(i.T, H), H, extra.signLink);
   }
   for (const ap of extra.appendPages || []) { const im = await out.embedPng(ap.bytes); out.addPage([ap.w, ap.h]).drawImage(im, { x: 0, y: 0, width: ap.w, height: ap.h }); }
   if (extra.info) { const dict = out.getInfoDict(); for (const [k, v] of Object.entries(extra.info)) dict.set(L.PDFName.of(k), L.PDFHexString.fromText(v)); }
@@ -2010,13 +2034,13 @@ async function exportForSigning() {
   if (!r || !r.value) return; const record_ = r.root.querySelector('#exRec').checked, lock = r.root.querySelector('#exLock').checked;
   const meta = { v: 1, id: (uid() + uid()).slice(0, 12).toUpperCase(), title: S.fileName || T('文件', 'Document'), created: new Date().toISOString(), record: record_, lock, fields };
   busy(true, T('產生待簽署檔…', 'Creating file for signing…')); let bytes;
-  try { bytes = await buildPdf(S.pages, { info: { PDFDeskSign: JSON.stringify(meta) } }); } catch (e) { console.error(e); busy(false); return toast(T('產生檔案時發生錯誤，請再試一次。', 'Something went wrong while creating the file. Please try again.')); }
+  try { bytes = await buildPdf(S.pages, { info: { PDFDeskSign: JSON.stringify(meta) }, signLink: SIGN_URL }); } catch (e) { console.error(e); busy(false); return toast(T('產生檔案時發生錯誤，請再試一次。', 'Something went wrong while creating the file. Please try again.')); }
   const hash = await sha256(bytes); busy(false);
   const sent = lsGet('pdfdesk.sent', []); sent.push({ hash, id: meta.id, name: meta.title, time: meta.created }); lsSet('pdfdesk.sent', sent.slice(-300));
   const fn = safeName(S.fileName).replace(/(?:-?已簽署|-signed)$/i, '') + T('-待簽署.pdf', '-to-sign.pdf');
   if (!await saveBlob(new Blob([bytes], { type: 'application/pdf' }), fn)) return;
   S.saved = S.undo[S.undo.length - 1];   // 內容已存進待簽署檔，之後開別的檔不必再問
-  const g = modal({ title: T('待簽署檔已產生', 'File Ready for Signing'), html: T(`<ol class="sg-steps"><li>把「${esc(fn)}」傳給對方（LINE、Email 都可以）。</li><li>請對方用下面這個網址打開，選擇這個檔案後簽署：</li></ol>`, `<ol class="sg-steps"><li>Send "${esc(fn)}" to the signer (by email, LINE, or any messaging app).</li><li>Ask them to open this link, choose the file, and sign it:</li></ol>`) + `
+  const g = modal({ title: T('待簽署檔已產生', 'File Ready for Signing'), html: T(`<ol class="sg-steps"><li>把「${esc(fn)}」傳給對方（LINE、Email 都可以）。</li><li>對方打開 PDF 後，點簽名欄位裡的「點這裡線上簽署」就會開啟簽署網頁，在網頁裡選這個檔案就能簽。也可以把下面的網址一起傳給他：</li></ol>`, `<ol class="sg-steps"><li>Send "${esc(fn)}" to the signer (by email, LINE, or any messaging app).</li><li>When they open the PDF, tapping "Tap here to sign online" in the signature field opens the signing page, where they choose this file and sign. You can also send them this link:</li></ol>`) + `
     <div class="sg-url"><input id="sgLink" readonly value="${esc(SIGN_URL)}" aria-label="${T('簽署網址', 'Signing link')}"><button type="button" class="ib outline" id="sgCopy">${T('複製網址', 'Copy Link')}</button></div>
     <ol class="sg-steps" start="3"><li>${T('對方簽好會得到「…-已簽署.pdf」，請他傳回給你。用這個程式打開，可以看到簽署人與時間。', 'After signing, they get "…-signed.pdf". Ask them to send it back to you, then open it in this app to see who signed and when.')}</li></ol>`, actions: [{ label: T('完成', 'Done'), value: 0, primary: true }] });
   $('#sgCopy').onclick = async () => { try { await navigator.clipboard.writeText(SIGN_URL); toast(T('已複製網址', 'Link copied.')); } catch (e) { $('#sgLink').select(); toast(T('請長按網址手動複製', 'Press and hold the link to copy it.')); } };
